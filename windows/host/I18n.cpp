@@ -153,7 +153,16 @@ constexpr char kEnBlob[] =
     "Virtual Display Error\0"
     "Could not set up virtual display: {error}\0"
     "Direct network couldn’t start on this port.\0"
-    "Tailscale connection hit an unexpected issue.\0";
+    "Tailscale connection hit an unexpected issue.\0"
+    "Set passcode\0"
+    "Custom Direct Network Passcode\0"
+    "4–64 characters: letters, digits, - _ . ~ only. Existing sessions are signed out.\0"
+    "Passcode must be 4–64 characters: letters, digits, - _ . ~ only.\0"
+    "Registry server\0"
+    "Host registry server\0"
+    "Server that lists this host's LAN link. Host or IP and port.\0"
+    "Enter a valid host/IP and a port between 1 and 65535.\0"
+    "Enable sync\0";
 
 #include "I18nLocales.inc"
 

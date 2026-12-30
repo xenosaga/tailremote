@@ -600,6 +600,14 @@ void activate(int id) {
         sendDirectAction(doc.dump());
         return;
     }
+    case DirSetTokenBtn: {
+        openTokenPopover();
+        return;
+    }
+    case DirRegistryBtn: {
+        openRegistryPopover();
+        return;
+    }
     case Login: {
         pending = !model.login;
         settingsBusy = true;

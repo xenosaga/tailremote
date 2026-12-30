@@ -124,6 +124,16 @@ bool isShortDirectToken(std::string_view token) {
     return true;
 }
 
+bool isValidCustomDirectToken(std::string_view token) {
+    if (token.size() < 4 || token.size() > 64) return false;
+    for (unsigned char c : token) {
+        bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                  (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~';
+        if (!ok) return false;
+    }
+    return true;
+}
+
 std::string normalizeShortDirectCandidate(std::string_view candidate) {
     std::string out;
     out.reserve(candidate.size());

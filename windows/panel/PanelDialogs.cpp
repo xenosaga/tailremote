@@ -1,4 +1,6 @@
 #include "PanelState.h"
+#include "DirectNetwork.h"
+#include "DirectReport.h"
 #include <cwchar>
 #include <thread>
 
@@ -220,6 +222,369 @@ void openPortPopover() {
         y = std::max<int>(mi.rcWork.top + 6, pr.top - h - px(6));
     dialogs.portWindow = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, portClass, L"", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
                                          x, y, w, h, mainWindow, nullptr, GetModuleHandleW(nullptr), nullptr);
+}
+
+// --- Direct Token Popover ---
+
+void applyTokenFromPopover() {
+    if (!dialogs.tokenWindow || dialogs.tokenApplying)
+        return;
+    std::string token = utf8(getText(dialogs.tokenEdit));
+    if (!tv::isValidCustomDirectToken(token)) {
+        dialogs.tokenHintText = T(tv::i18n::Key::DirectInvalidToken);
+        dialogs.tokenHintError = true;
+        InvalidateRect(dialogs.tokenWindow, nullptr, FALSE);
+        return;
+    }
+    dialogs.tokenApplying = true;
+    DestroyWindow(dialogs.tokenWindow);
+    auto doc = tv::MutJsonDoc::object();
+    doc.root().set("token", token);
+    sendDirectAction(doc.dump());
+}
+
+namespace {
+
+void paintTokenPopover(HWND w) {
+    ensureD2D();
+    PAINTSTRUCT ps{};
+    HDC dc = BeginPaint(w, &ps);
+    RECT cr{};
+    GetClientRect(w, &cr);
+    int cw = std::max(1L, cr.right), ch = std::max(1L, cr.bottom);
+    HDC mem = CreateCompatibleDC(dc);
+    HBITMAP bmp = CreateCompatibleBitmap(dc, cw, ch);
+    auto oldBmp = SelectObject(mem, bmp);
+
+    if (theme.d2dRT) {
+        RECT lr{0, 0, cw, ch};
+        theme.d2dRT->BindDC(mem, &lr);
+        theme.d2dRT->BeginDraw();
+        theme.d2dRT->SetTransform(D2D1::Matrix3x2F::Identity());
+        theme.d2dRT->Clear(d2dColor(theme.card));
+
+        float pad = pxf(14.0f);
+        drawText(T(tv::i18n::Key::DirectSetTokenTitle), theme.fmtSemiBold.Get(), pad, pxf(12.0f),
+                 float(cw) - pad * 2.0f, pxf(18.0f), theme.ink);
+
+        // Rounded frame behind tokenEdit
+        fillRoundRect(pad, pxf(36.0f), float(cw) - pad * 2.0f - pxf(104.0f), pxf(28.0f), pxf(7.0f),
+                      theme.bg, theme.line, 1.0f, 1.0f);
+
+        std::wstring hint = dialogs.tokenHintText.empty() ? T(tv::i18n::Key::DirectSetTokenHint) : dialogs.tokenHintText;
+        if (theme.dwFactory && theme.fmtSmall) {
+            ComPtr<IDWriteTextLayout> layout;
+            if (SUCCEEDED(theme.dwFactory->CreateTextLayout(hint.c_str(), UINT32(hint.size()), theme.fmtSmall.Get(),
+                                                            float(cw) - pad * 2.0f, pxf(34.0f), &layout))) {
+                layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+                auto br = makeBrush(dialogs.tokenHintError ? RGB(224, 68, 62) : theme.muted);
+                theme.d2dRT->DrawTextLayout(D2D1::Point2F(pad, pxf(72.0f)), layout.Get(), br.Get(),
+                                            D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            }
+        }
+        theme.d2dRT->EndDraw();
+    }
+
+    BitBlt(dc, 0, 0, cw, ch, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+    EndPaint(w, &ps);
+}
+
+void layoutTokenControls(HWND w, int s) {
+    auto dpx = [s](int n) { return MulDiv(n, s * theme.textScale, 9600); };
+    HFONT nextMono = CreateFontW(-dpx(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                 OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_NATURAL_QUALITY, DEFAULT_PITCH,
+                                 L"Consolas");
+    if (nextMono) {
+        if (dialogs.tokenEdit) SendMessageW(dialogs.tokenEdit, WM_SETFONT, (WPARAM)nextMono, TRUE);
+        if (dialogs.tokenMonoFont) DeleteObject(dialogs.tokenMonoFont);
+        dialogs.tokenMonoFont = nextMono;
+    }
+    auto mv = [&](HWND h, int x, int y, int cw, int ch) {
+        if (h) MoveWindow(h, dpx(x), dpx(y), dpx(cw), dpx(ch), TRUE);
+    };
+    mv(dialogs.tokenEdit, 21, 41, 192, 18);
+    mv(dialogs.tokenApplyBtn, 222, 36, 90, 28);
+    InvalidateRect(w, nullptr, TRUE);
+}
+} // namespace
+
+LRESULT CALLBACK tokenProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
+    switch (msg) {
+    case WM_CREATE: {
+        applyPopoverDwmStyle(w);
+        dialogs.tokenEdit = CreateWindowExW(0, L"EDIT", L"",
+                                            WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL | ES_PASSWORD,
+                                            0, 0, 1, 1, w, (HMENU)(INT_PTR)TokenEdit, GetModuleHandleW(nullptr), nullptr);
+        dialogs.tokenApplyBtn = CreateWindowExW(0, L"BUTTON", T(tv::i18n::Key::DirectApplyBtn).c_str(),
+                                                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 1, 1, w,
+                                                (HMENU)(INT_PTR)TokenApply, GetModuleHandleW(nullptr), nullptr);
+        SetWindowSubclass(dialogs.tokenApplyBtn, hoverProc, 1, 0);
+        layoutTokenControls(w, GetDpiForWindow(w));
+        SetFocus(dialogs.tokenEdit);
+        return 0;
+    }
+    case WM_DPICHANGED: {
+        auto r = reinterpret_cast<const RECT *>(b);
+        SetWindowPos(w, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER);
+        layoutTokenControls(w, HIWORD(a));
+        return 0;
+    }
+    case WM_CTLCOLOREDIT: {
+        SetBkColor((HDC)a, theme.bg);
+        SetTextColor((HDC)a, theme.ink);
+        return (LRESULT)theme.surfaceBrush;
+    }
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT:
+        paintTokenPopover(w);
+        return 0;
+    case WM_DRAWITEM:
+        drawPrimaryPopoverButton(*(DRAWITEMSTRUCT *)b);
+        return TRUE;
+    case WM_ACTIVATE:
+        if (LOWORD(a) == WA_INACTIVE) {
+            DestroyWindow(w);
+            return 0;
+        }
+        break;
+    case WM_COMMAND:
+        if (LOWORD(a) == TokenApply && HIWORD(a) == BN_CLICKED) {
+            applyTokenFromPopover();
+            return 0;
+        }
+        break;
+    case WM_DESTROY:
+        if (dialogs.tokenMonoFont) { DeleteObject(dialogs.tokenMonoFont); dialogs.tokenMonoFont = nullptr; }
+        dialogs.tokenEdit = nullptr;
+        dialogs.tokenApplyBtn = nullptr;
+        dialogs.tokenWindow = nullptr;
+        return 0;
+    }
+    return DefWindowProcW(w, msg, a, b);
+}
+
+void openTokenPopover() {
+    if (dialogs.tokenWindow) {
+        DestroyWindow(dialogs.tokenWindow);
+        return;
+    }
+    dialogs.tokenApplying = false;
+    dialogs.tokenHintText.clear();
+    dialogs.tokenHintError = false;
+    RECT pr = controlScreenRect(DirSetTokenBtn);
+    MONITORINFO mi{sizeof mi};
+    GetMonitorInfoW(MonitorFromWindow(mainWindow, MONITOR_DEFAULTTONEAREST), &mi);
+    int w = px(326), h = px(110);
+    int x = std::clamp<int>(pr.left, mi.rcWork.left + 6, mi.rcWork.right - w - 6);
+    int y = pr.bottom + px(6);
+    if (y + h > mi.rcWork.bottom - 6)
+        y = std::max<int>(mi.rcWork.top + 6, pr.top - h - px(6));
+    dialogs.tokenWindow = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, tokenClass, L"", WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN,
+                                          x, y, w, h, mainWindow, nullptr, GetModuleHandleW(nullptr), nullptr);
+}
+
+// --- Host Registry Popover ---
+
+void applyRegistryFromPopover() {
+    if (!dialogs.registryWindow || dialogs.registryApplying)
+        return;
+    const std::wstring host = getText(dialogs.registryHostEdit);
+    const std::wstring portTxt = getText(dialogs.registryPortEdit);
+    wchar_t *end = nullptr;
+    const unsigned long portVal = portTxt.empty() ? 0 : wcstoul(portTxt.c_str(), &end, 10);
+    const bool enabled = SendMessageW(dialogs.registryEnableChk, BM_GETCHECK, 0, 0) == BST_CHECKED;
+    if (host.empty() || host.size() > 253 || host.front() == L'.' || host.back() == L'.' ||
+        host.find_first_of(L" /\\:?#@%") != std::wstring::npos ||
+        !tv::isValidRegistryHost(utf8(host)) || portTxt.empty() || !end || *end != L'\0' ||
+        portVal < 1 || portVal > 65535) {
+        dialogs.registryHintText = T(tv::i18n::Key::DirectInvalidRegistry);
+        dialogs.registryHintError = true;
+        InvalidateRect(dialogs.registryWindow, nullptr, FALSE);
+        return;
+    }
+    auto payloadDoc = tv::MutJsonDoc::object();
+    payloadDoc.root().set("registryHost", utf8(host))
+        .set("registryPort", int(portVal))
+        .set("registryEnabled", enabled);
+    if (!postSettings(payloadDoc.dump())) {
+        dialogs.registryHintText = T(tv::i18n::Key::DirectInvalidRegistry);
+        dialogs.registryHintError = true;
+        InvalidateRect(dialogs.registryWindow, nullptr, FALSE);
+        return;
+    }
+    dialogs.registryApplying = true;
+    DestroyWindow(dialogs.registryWindow);
+    // Re-report immediately against the new server (dedupe is per-process, so this always sends).
+    tv::DirectConfig cfg = tv::loadDirectConfig();
+    if (cfg.enabled && !cfg.token.empty())
+        (void)tv::reportDirectShareNow(cfg);
+    refresh();
+}
+
+namespace {
+
+void paintRegistryPopover(HWND w) {
+    ensureD2D();
+    PAINTSTRUCT ps{};
+    HDC dc = BeginPaint(w, &ps);
+    RECT cr{};
+    GetClientRect(w, &cr);
+    int cw = std::max(1L, cr.right), ch = std::max(1L, cr.bottom);
+    HDC mem = CreateCompatibleDC(dc);
+    HBITMAP bmp = CreateCompatibleBitmap(dc, cw, ch);
+    auto oldBmp = SelectObject(mem, bmp);
+
+    if (theme.d2dRT) {
+        RECT lr{0, 0, cw, ch};
+        theme.d2dRT->BindDC(mem, &lr);
+        theme.d2dRT->BeginDraw();
+        theme.d2dRT->SetTransform(D2D1::Matrix3x2F::Identity());
+        theme.d2dRT->Clear(d2dColor(theme.card));
+
+        float pad = pxf(14.0f);
+        drawText(T(tv::i18n::Key::DirectRegistryTitle), theme.fmtSemiBold.Get(), pad, pxf(12.0f),
+                 float(cw) - pad * 2.0f, pxf(18.0f), theme.ink);
+
+        // Rounded frames behind host and port edits.
+        fillRoundRect(pad, pxf(36.0f), pxf(170.0f), pxf(28.0f), pxf(7.0f), theme.bg, theme.line, 1.0f, 1.0f);
+        fillRoundRect(pad + pxf(178.0f), pxf(36.0f), pxf(52.0f), pxf(28.0f), pxf(7.0f), theme.bg, theme.line, 1.0f, 1.0f);
+
+        std::wstring hint = dialogs.registryHintText.empty() ? T(tv::i18n::Key::DirectRegistryHint)
+                                                             : dialogs.registryHintText;
+        if (theme.dwFactory && theme.fmtSmall) {
+            ComPtr<IDWriteTextLayout> layout;
+            if (SUCCEEDED(theme.dwFactory->CreateTextLayout(hint.c_str(), UINT32(hint.size()), theme.fmtSmall.Get(),
+                                                            float(cw) - pad * 2.0f, pxf(34.0f), &layout))) {
+                layout->SetWordWrapping(DWRITE_WORD_WRAPPING_WRAP);
+                auto br = makeBrush(dialogs.registryHintError ? RGB(224, 68, 62) : theme.muted);
+                theme.d2dRT->DrawTextLayout(D2D1::Point2F(pad, pxf(104.0f)), layout.Get(), br.Get(),
+                                            D2D1_DRAW_TEXT_OPTIONS_CLIP);
+            }
+        }
+        theme.d2dRT->EndDraw();
+    }
+
+    BitBlt(dc, 0, 0, cw, ch, mem, 0, 0, SRCCOPY);
+    SelectObject(mem, oldBmp);
+    DeleteObject(bmp);
+    DeleteDC(mem);
+    EndPaint(w, &ps);
+}
+
+void layoutRegistryControls(HWND w, int s) {
+    auto dpx = [s](int n) { return MulDiv(n, s * theme.textScale, 9600); };
+    HFONT nextMono = CreateFontW(-dpx(13), 0, 0, 0, FW_NORMAL, FALSE, FALSE, FALSE, DEFAULT_CHARSET,
+                                 OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, CLEARTYPE_NATURAL_QUALITY, DEFAULT_PITCH,
+                                 L"Consolas");
+    if (nextMono) {
+        if (dialogs.registryHostEdit) SendMessageW(dialogs.registryHostEdit, WM_SETFONT, (WPARAM)nextMono, TRUE);
+        if (dialogs.registryPortEdit) SendMessageW(dialogs.registryPortEdit, WM_SETFONT, (WPARAM)nextMono, TRUE);
+        if (dialogs.registryMonoFont) DeleteObject(dialogs.registryMonoFont);
+        dialogs.registryMonoFont = nextMono;
+    }
+    auto mv = [&](HWND h, int x, int y, int cw, int ch) {
+        if (h) MoveWindow(h, dpx(x), dpx(y), dpx(cw), dpx(ch), TRUE);
+    };
+    mv(dialogs.registryHostEdit, 21, 41, 162, 18);
+    mv(dialogs.registryPortEdit, 199, 41, 44, 18);
+    mv(dialogs.registryEnableChk, 21, 74, 150, 20);
+    mv(dialogs.registryApplyBtn, 222, 36, 90, 28);
+    InvalidateRect(w, nullptr, TRUE);
+}
+} // namespace
+
+LRESULT CALLBACK registryProc(HWND w, UINT msg, WPARAM a, LPARAM b) {
+    switch (msg) {
+    case WM_CREATE: {
+        applyPopoverDwmStyle(w);
+        dialogs.registryHostEdit = CreateWindowExW(0, L"EDIT", model.registryHost.c_str(),
+                                                   WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_AUTOHSCROLL,
+                                                   0, 0, 1, 1, w, (HMENU)(INT_PTR)RegistryHostEdit,
+                                                   GetModuleHandleW(nullptr), nullptr);
+        dialogs.registryPortEdit = CreateWindowExW(0, L"EDIT", std::to_wstring(model.registryPort).c_str(),
+                                                   WS_CHILD | WS_VISIBLE | WS_TABSTOP | ES_NUMBER | ES_AUTOHSCROLL,
+                                                   0, 0, 1, 1, w, (HMENU)(INT_PTR)RegistryPortEdit,
+                                                   GetModuleHandleW(nullptr), nullptr);
+        dialogs.registryEnableChk = CreateWindowExW(0, L"BUTTON", T(tv::i18n::Key::DirectRegistryEnabled).c_str(),
+                                                    WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_AUTOCHECKBOX,
+                                                    0, 0, 1, 1, w, (HMENU)(INT_PTR)RegistryEnableChk,
+                                                    GetModuleHandleW(nullptr), nullptr);
+        SendMessageW(dialogs.registryEnableChk, BM_SETCHECK, model.registryEnabled ? BST_CHECKED : BST_UNCHECKED, 0);
+        dialogs.registryApplyBtn = CreateWindowExW(0, L"BUTTON", T(tv::i18n::Key::DirectApplyBtn).c_str(),
+                                                   WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_OWNERDRAW, 0, 0, 1, 1, w,
+                                                   (HMENU)(INT_PTR)RegistryApply, GetModuleHandleW(nullptr), nullptr);
+        SetWindowSubclass(dialogs.registryApplyBtn, hoverProc, 1, 0);
+        layoutRegistryControls(w, GetDpiForWindow(w));
+        SendMessageW(dialogs.registryHostEdit, EM_SETSEL, 0, -1);
+        SetFocus(dialogs.registryHostEdit);
+        return 0;
+    }
+    case WM_DPICHANGED: {
+        auto r = reinterpret_cast<const RECT *>(b);
+        SetWindowPos(w, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER);
+        layoutRegistryControls(w, HIWORD(a));
+        return 0;
+    }
+    case WM_CTLCOLOREDIT: {
+        SetBkColor((HDC)a, theme.bg);
+        SetTextColor((HDC)a, theme.ink);
+        return (LRESULT)theme.surfaceBrush;
+    }
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_PAINT:
+        paintRegistryPopover(w);
+        return 0;
+    case WM_DRAWITEM:
+        drawPrimaryPopoverButton(*(DRAWITEMSTRUCT *)b);
+        return TRUE;
+    case WM_ACTIVATE:
+        if (LOWORD(a) == WA_INACTIVE) {
+            DestroyWindow(w);
+            return 0;
+        }
+        break;
+    case WM_COMMAND:
+        if (LOWORD(a) == RegistryApply && HIWORD(a) == BN_CLICKED) {
+            applyRegistryFromPopover();
+            return 0;
+        }
+        break;
+    case WM_DESTROY:
+        if (dialogs.registryMonoFont) { DeleteObject(dialogs.registryMonoFont); dialogs.registryMonoFont = nullptr; }
+        dialogs.registryHostEdit = nullptr;
+        dialogs.registryPortEdit = nullptr;
+        dialogs.registryEnableChk = nullptr;
+        dialogs.registryApplyBtn = nullptr;
+        dialogs.registryWindow = nullptr;
+        return 0;
+    }
+    return DefWindowProcW(w, msg, a, b);
+}
+
+void openRegistryPopover() {
+    if (dialogs.registryWindow) {
+        DestroyWindow(dialogs.registryWindow);
+        return;
+    }
+    dialogs.registryApplying = false;
+    dialogs.registryHintText.clear();
+    dialogs.registryHintError = false;
+    RECT pr = controlScreenRect(DirRegistryBtn);
+    MONITORINFO mi{sizeof mi};
+    GetMonitorInfoW(MonitorFromWindow(mainWindow, MONITOR_DEFAULTTONEAREST), &mi);
+    int w = px(326), h = px(140);
+    int x = std::clamp<int>(pr.left, mi.rcWork.left + 6, mi.rcWork.right - w - 6);
+    int y = pr.bottom + px(6);
+    if (y + h > mi.rcWork.bottom - 6)
+        y = std::max<int>(mi.rcWork.top + 6, pr.top - h - px(6));
+    dialogs.registryWindow = CreateWindowExW(WS_EX_TOOLWINDOW | WS_EX_TOPMOST, registryClass, L"",
+                                             WS_POPUP | WS_VISIBLE | WS_CLIPCHILDREN, x, y, w, h, mainWindow, nullptr,
+                                             GetModuleHandleW(nullptr), nullptr);
 }
 
 // --- Virtual Display Driver Install Dialog ---

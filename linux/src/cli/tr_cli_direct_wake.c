@@ -61,7 +61,7 @@ static void print_direct_summary(bool enabled, uint16_t port, const char *token,
 }
 
 static void print_direct_usage(FILE *stream) {
-    fprintf(stream, "Usage: tailremote direct on [--port N] | off | rotate-token | port <N> | status | token\n");
+    fprintf(stream, "Usage: tailremote direct on [--port N] [--token TOKEN] | off | rotate-token | set-token <TOKEN> | port <N> | status | token\n");
 }
 
 int tr_cli_cmd_direct(int argc, char **argv) {
@@ -74,7 +74,6 @@ int tr_cli_cmd_direct(int argc, char **argv) {
         print_direct_usage(stdout);
         return 0;
     }
-
     uint16_t host_port = tr_cli_host_port();
 
     if (strcmp(action, "status") == 0) {
@@ -103,6 +102,7 @@ int tr_cli_cmd_direct(int argc, char **argv) {
     bool has_port = false;
     int set_port = 0;
     bool rotate_token = false;
+    const char *set_token = NULL;
 
     if (strcmp(action, "on") == 0 || strcmp(action, "enable") == 0) {
         has_enabled = true;
@@ -113,6 +113,9 @@ int tr_cli_cmd_direct(int argc, char **argv) {
                     return tr_cli_fail("Invalid --port value.");
                 }
                 has_port = true;
+            } else if (strcmp(argv[i], "--token") == 0) {
+                if (i + 1 >= argc) return tr_cli_fail("Missing token after --token.");
+                set_token = argv[++i];
             } else {
                 char msg[160];
                 snprintf(msg, sizeof(msg), "Unknown option: %s", argv[i]);
@@ -126,6 +129,9 @@ int tr_cli_cmd_direct(int argc, char **argv) {
     } else if (strcmp(action, "rotate-token") == 0 || strcmp(action, "rotate") == 0) {
         if (argc > 1) return tr_cli_fail("Unexpected argument for `tailremote direct rotate-token`.");
         rotate_token = true;
+    } else if (strcmp(action, "set-token") == 0) {
+        if (argc != 2) return tr_cli_fail("Usage: tailremote direct set-token <TOKEN>");
+        set_token = argv[1];
     } else if (strcmp(action, "port") == 0) {
         if (argc != 2 || !tr_cli_parse_int_strict(argv[1], &set_port)) {
             return tr_cli_fail("Usage: tailremote direct port <N>");
@@ -140,6 +146,9 @@ int tr_cli_cmd_direct(int argc, char **argv) {
     if (has_port && !tr_settings_is_valid_direct_port(set_port, host_port)) {
         return tr_cli_fail("Direct port must be between 1024 and 65535 (excluding 7443 and 17581).");
     }
+    if (set_token && !tr_host_is_valid_direct_token(set_token)) {
+        return tr_cli_fail("Token must be 4-64 characters: letters, digits, - _ . ~ only.");
+    }
 
     tr_jb_t jb;
     tr_jb_init(&jb, 128);
@@ -147,6 +156,7 @@ int tr_cli_cmd_direct(int argc, char **argv) {
     if (has_enabled) tr_jb_kv_bool(&jb, "enabled", set_enabled);
     if (has_port) tr_jb_kv_int(&jb, "port", set_port);
     if (rotate_token) tr_jb_kv_bool(&jb, "rotateToken", true);
+    if (set_token) tr_jb_kv_str(&jb, "token", set_token);
     tr_jb_obj_end(&jb);
     size_t jlen = 0;
     char *payload = tr_jb_take(&jb, &jlen);
@@ -169,7 +179,8 @@ int tr_cli_cmd_direct(int argc, char **argv) {
         if (cfg.port == 0) cfg.port = TR_DIRECT_DEFAULT_PORT;
         if (has_enabled) cfg.enabled = set_enabled;
         if (has_port) cfg.port = (uint16_t)set_port;
-        if (rotate_token || (cfg.enabled && !cfg.token[0])) {
+        if (set_token) snprintf(cfg.token, sizeof(cfg.token), "%s", set_token);
+        if (!set_token && (rotate_token || (cfg.enabled && !cfg.token[0]))) {
             char prev_tok[65];
             snprintf(prev_tok, sizeof(prev_tok), "%s", cfg.token);
             bool generated = false;

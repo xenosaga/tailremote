@@ -116,6 +116,21 @@ final class DirectShortTokenTests: XCTestCase {
         )
     }
 
+    func testCustomTokenValidation() {
+        XCTAssertTrue(DirectNetworkConfig.isValidCustomToken("My-LAN_1.0~"))
+        XCTAssertTrue(DirectNetworkConfig.isValidCustomToken("ABCD23"))
+        XCTAssertFalse(DirectNetworkConfig.isValidCustomToken("abc"))
+        XCTAssertFalse(DirectNetworkConfig.isValidCustomToken(""))
+        XCTAssertFalse(DirectNetworkConfig.isValidCustomToken("has space"))
+        XCTAssertFalse(DirectNetworkConfig.isValidCustomToken("bad/token"))
+        XCTAssertFalse(DirectNetworkConfig.isValidCustomToken("bad?token"))
+        XCTAssertFalse(DirectNetworkConfig.isValidCustomToken("bad&token"))
+        XCTAssertFalse(DirectNetworkConfig.isValidCustomToken("bad%token"))
+        XCTAssertFalse(DirectNetworkConfig.isValidCustomToken("bad;token"))
+        XCTAssertFalse(DirectNetworkConfig.isValidCustomToken(String(repeating: "a", count: 65)))
+        XCTAssertTrue(DirectNetworkConfig.isValidCustomToken(String(repeating: "a", count: 64)))
+    }
+
     func testCoreImageQRProducesVersion2ForShortLANURL() {
         let qrURL = DirectNetwork.qrURL(ip: "192.168.100.100", port: 7444, token: "A3K9M7")
         let filter = CIFilter.qrCodeGenerator()

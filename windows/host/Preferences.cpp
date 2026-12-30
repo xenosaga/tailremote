@@ -116,6 +116,35 @@ std::string skippedUpdateVersion() {
         return v.str();
     return {};
 }
+std::string registryHost() {
+    auto doc = settings::read();
+    if (auto v = doc["registryHost"]; v.isString() && isValidRegistryHost(v.str()))
+        return v.str();
+    return "192.168.2.231";
+}
+int registryPort() {
+    auto doc = settings::read();
+    if (auto v = doc["registryPort"]; v.isInt() && v.i32() >= 1 && v.i32() <= 65535)
+        return v.i32();
+    return 8080;
+}
+bool registryEnabled() {
+    auto doc = settings::read();
+    if (auto v = doc["registryEnabled"]; v.isBool())
+        return v.boolean();
+    return true;
+}
+bool isValidRegistryHost(std::string_view host) {
+    if (host.empty() || host.size() > 253) return false;
+    if (host.front() == '.' || host.back() == '.') return false;
+    for (unsigned char c : host) {
+        bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') ||
+                  c == '.' || c == '-';
+        if (!ok) return false;
+    }
+    return true;
+}
+
 bool saveSettings(JsonVal settings, std::string* err) {
     if (auto login = settings["launchAtLogin"]; login.isBool()) {
         if (login.boolean()) {
@@ -130,6 +159,42 @@ bool saveSettings(JsonVal settings, std::string* err) {
             return false;
         }
         markLoginItemConfigured();
+    }
+    bool hasRegistry = false;
+    std::string regHost;
+    int regPort = 0;
+    bool regEnabled = true;
+    if (auto v = settings["registryHost"]; v.isString()) {
+        hasRegistry = true;
+        regHost = v.str();
+        if (!isValidRegistryHost(regHost)) {
+            if (err) *err = "Invalid registry server host";
+            return false;
+        }
+    }
+    if (auto v = settings["registryPort"]; v.isInt()) {
+        hasRegistry = true;
+        regPort = v.i32();
+        if (regPort < 1 || regPort > 65535) {
+            if (err) *err = "Registry port must be between 1 and 65535";
+            return false;
+        }
+    }
+    if (auto v = settings["registryEnabled"]; v.isBool()) {
+        hasRegistry = true;
+        regEnabled = v.boolean();
+    }
+    if (hasRegistry) {
+        const std::string host = settings["registryHost"].isString() ? regHost : registryHost();
+        const int port = settings["registryPort"].isInt() ? regPort : registryPort();
+        const bool enabled = settings["registryEnabled"].isBool() ? regEnabled : registryEnabled();
+        if (!settings::update([&](MutJsonVal root) {
+                root.set("registryHost", host)
+                    .set("registryPort", port)
+                    .set("registryEnabled", enabled);
+            }, err)) {
+            return false;
+        }
     }
     auto skippedVal = settings["skippedUpdateVersion"];
     if (skippedVal.isString()) {

@@ -179,6 +179,11 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
     const tr_jv_t *port_val = tr_jv_get(body, "port");
     bool want_rotate = tr_jv_bool(tr_jv_get(body, "rotate"), false) ||
                        tr_jv_bool(tr_jv_get(body, "rotateToken"), false);
+    const tr_jv_t *token_val = tr_jv_get(body, "token");
+    bool has_token = (token_val != NULL);
+    bool token_ok = !has_token || (tr_jv_is_str(token_val) && tr_host_is_valid_direct_token(tr_jv_str(token_val, "")));
+    char custom_token[65] = {0};
+    if (has_token && token_ok) snprintf(custom_token, sizeof(custom_token), "%s", tr_jv_str(token_val, ""));
     bool has_enabled = (en_val != NULL);
     bool want_enabled = has_enabled ? tr_jv_bool(en_val, false) : false;
     bool has_port = (port_val != NULL);
@@ -193,6 +198,12 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
                             NULL, false);
         return;
     }
+    if (has_token && !token_ok) {
+        tailhttp_send_error(conn, 400,
+                            "Token must be 4-64 characters: letters, digits, - _ . ~ only.",
+                            NULL, false);
+        return;
+    }
 
     pthread_mutex_lock(&host->direct_ctrl_mu);
 
@@ -204,12 +215,17 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
     snprintf(cand_tok, sizeof(cand_tok), "%s", host->direct_token);
     pthread_mutex_unlock(&host->mu);
 
-    if (want_rotate) {
+    bool token_changed = false;
+    if (has_token) {
+        token_changed = strcmp(custom_token, cand_tok) != 0;
+        snprintf(cand_tok, sizeof(cand_tok), "%s", custom_token);
+    } else if (want_rotate) {
         if (tr_host_generate_direct_token(cand_tok, sizeof(cand_tok)) != 0) {
             pthread_mutex_unlock(&host->direct_ctrl_mu);
             tailhttp_send_error(conn, 500, "Failed to generate Direct Network token.", NULL, false);
             return;
         }
+        token_changed = true;
     }
 
     uint16_t target_port = has_port ? parsed_port : prev_port;
@@ -270,7 +286,7 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
         host->direct_want_enabled = next_enabled;
         host->direct_error[0] = '\0';
     }
-    if (want_rotate || port_changed || (has_enabled && !want_enabled)) {
+    if (token_changed || port_changed || (has_enabled && !want_enabled)) {
         auth_clear_all_failures_locked(host);
         host->direct_auth_gen++;
         for (int i = 0; i < TR_MAX_SESSIONS; ++i) {

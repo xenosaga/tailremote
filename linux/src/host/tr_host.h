@@ -32,6 +32,8 @@ const char *tr_host_direct_token(const tr_host_t *host);
 
 int tr_host_generate_direct_token(char *out, size_t cap);
 bool tr_host_is_short_direct_token(const char *token);
+/* Custom tokens: 4..64 bytes, ASCII letters/digits plus - _ . ~ only. */
+bool tr_host_is_valid_direct_token(const char *token);
 void tr_host_format_direct_share_url(const char *ip, uint16_t port, const char *token,
                                      char *out, size_t cap);
 

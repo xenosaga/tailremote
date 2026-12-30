@@ -50,6 +50,18 @@ struct DirectNetworkConfig: Equatable, Sendable {
         return String(decoding: chars, as: UTF8.self)
     }
 
+    /// Custom tokens: 4..64 bytes, ASCII letters/digits plus - _ . ~ only.
+    static func isValidCustomToken(_ token: String) -> Bool {
+        let bytes = Array(token.utf8)
+        guard (4...64).contains(bytes.count) else { return false }
+        for b in bytes {
+            let ok = (0x41...0x5A).contains(b) || (0x61...0x7A).contains(b) ||
+                     (0x30...0x39).contains(b) || b == 0x2D || b == 0x5F || b == 0x2E || b == 0x7E
+            if !ok { return false }
+        }
+        return true
+    }
+
     static func isShortToken(_ token: String) -> Bool {
         let bytes = Array(token.utf8)
         guard bytes.count == shortTokenLength else { return false }

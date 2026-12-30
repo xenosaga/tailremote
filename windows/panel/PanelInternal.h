@@ -42,6 +42,8 @@ using Microsoft::WRL::ComPtr;
 
 constexpr wchar_t mainClass[] = L"TailRemote.NativePanel";
 constexpr wchar_t portClass[] = L"TailRemote.PortPopover";
+constexpr wchar_t tokenClass[] = L"TailRemote.TokenPopover";
+constexpr wchar_t registryClass[] = L"TailRemote.RegistryPopover";
 constexpr wchar_t vddClass[] = L"TailRemote.VddDialog";
 
 
@@ -72,10 +74,14 @@ enum ID {
     TsCopyAiBtn = 32,
     DirCopyAiBtn = 33,
     TsGetTailscale = 34,
+    DirSetTokenBtn = 35,
+    DirRegistryBtn = 36,
     StatusLabel, SectionLabel, HostLabel, HintLabel, DirectTitle, DirectSubtitle, NoInterface,
     PeersTitle, EmptyLabel, FirstPeer
 };
 enum PortPopID { PortEdit = 151, PortApply = 152 };
+enum TokenPopID { TokenEdit = 153, TokenApply = 154 };
+enum RegistryPopID { RegistryHostEdit = 155, RegistryPortEdit = 156, RegistryEnableChk = 157, RegistryApply = 158 };
 enum VddID { VddInstall = 301, VddCancel = 302 };
 
 enum class ShareTab { Tailscale, Direct };
@@ -122,6 +128,19 @@ struct DialogState {
     std::wstring portHintText;
     bool portHintError = false;
     bool portApplying = false;
+
+    HWND tokenWindow = nullptr, tokenEdit = nullptr, tokenApplyBtn = nullptr;
+    HFONT tokenMonoFont = nullptr;
+    std::wstring tokenHintText;
+    bool tokenHintError = false;
+    bool tokenApplying = false;
+
+    HWND registryWindow = nullptr, registryHostEdit = nullptr, registryPortEdit = nullptr,
+        registryEnableChk = nullptr, registryApplyBtn = nullptr;
+    HFONT registryMonoFont = nullptr;
+    std::wstring registryHintText;
+    bool registryHintError = false;
+    bool registryApplying = false;
 
     std::optional<tv::updater::UpdateInfo> activeUpdateInfo;
     std::string activeUpdateCurrentVer;
@@ -197,6 +216,12 @@ UINT showPopupMenu(HWND owner, int screenX, int screenY, const std::vector<Popup
 LRESULT CALLBACK portProc(HWND w, UINT msg, WPARAM a, LPARAM b);
 void openPortPopover();
 void applyPortFromPopover();
+LRESULT CALLBACK tokenProc(HWND w, UINT msg, WPARAM a, LPARAM b);
+void openTokenPopover();
+void applyTokenFromPopover();
+LRESULT CALLBACK registryProc(HWND w, UINT msg, WPARAM a, LPARAM b);
+void openRegistryPopover();
+void applyRegistryFromPopover();
 LRESULT CALLBACK vddProc(HWND w, UINT msg, WPARAM a, LPARAM b);
 void openVddDialog();
 void startUpdateCheck(bool manual);

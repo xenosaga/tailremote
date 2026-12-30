@@ -34,6 +34,9 @@ struct Snapshot {
     bool reachable = false, login = false, remoteUnlock = false, writeFailed = false;
     bool directEnabled = false;
     int directPort = 7444;
+    std::wstring registryHost = L"192.168.2.231";
+    int registryPort = 8080;
+    bool registryEnabled = true;
     std::wstring directError;
     std::vector<DirectAddress> directAddresses;
     std::string language = tv::i18n::detectSystemLanguage();
@@ -151,6 +154,9 @@ inline Snapshot fetch(std::optional<bool> setting) {
         s.directEnabled = d.boolean("enabled", false);
         s.directPort = d.i32("port", 7444);
         s.directError = wide(d.str("error"));
+    s.registryHost = wide(status.str("registryHost", "192.168.2.231"));
+    s.registryPort = status.i32("registryPort", 8080);
+    s.registryEnabled = status.boolean("registryEnabled", true);
         d["addresses"].forEachArray([&](tv::JsonVal a) {
             if (!a.isObject()) return;
             s.directAddresses.push_back({

@@ -343,6 +343,12 @@ bool launchAtLogin();
 void ensureDefaultLaunchAtLogin();
 std::string resolvedLanguage();
 std::string skippedUpdateVersion();
+
+// Host registry (Direct Network share URL sync) settings, persisted in settings.json.
+std::string registryHost(); // default "192.168.2.231"
+int registryPort();         // default 8080
+bool registryEnabled();     // default true
+bool isValidRegistryHost(std::string_view host);
 bool saveSettings(JsonVal, std::string* err = nullptr);
 bool configureServe(const Tailnet&, std::string& err, TailnetErrKind* kindOut = nullptr);
 

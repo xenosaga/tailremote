@@ -141,6 +141,17 @@ enum class Key {
     AiDirectFailed,
     AiTailscaleFailed,
 
+    // Custom Direct Network passcode (English-only; other locales fall back to English)
+    DirectSetTokenBtn,
+    DirectSetTokenTitle,
+    DirectSetTokenHint,
+    DirectInvalidToken,
+    DirectRegistryBtn,
+    DirectRegistryTitle,
+    DirectRegistryHint,
+    DirectInvalidRegistry,
+    DirectRegistryEnabled,
+
     Count
 };
 

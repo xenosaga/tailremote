@@ -252,7 +252,27 @@ static void test_preconfigured_token_and_ephemeral_fresh_setup(void) {
     cleanup_settings_dir(dir, cfg_dir, settings_path);
 }
 
+static void test_custom_token_validation(void) {
+    assert(tr_host_is_valid_direct_token("My-LAN_1.0~"));
+    assert(tr_host_is_valid_direct_token("ABCD23"));
+    assert(!tr_host_is_valid_direct_token("abc")); /* too short */
+    assert(!tr_host_is_valid_direct_token(""));
+    assert(!tr_host_is_valid_direct_token("has space"));
+    assert(!tr_host_is_valid_direct_token("bad/token"));
+    assert(!tr_host_is_valid_direct_token("bad?token"));
+    assert(!tr_host_is_valid_direct_token("bad&token"));
+    assert(!tr_host_is_valid_direct_token("bad%token"));
+    assert(!tr_host_is_valid_direct_token("bad;token"));
+    char long_tok[66];
+    memset(long_tok, 'a', 65);
+    long_tok[65] = '\0';
+    assert(!tr_host_is_valid_direct_token(long_tok));
+    assert(tr_host_is_valid_direct_token("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+    assert(!tr_host_is_valid_direct_token(NULL));
+}
+
 int main(void) {
+    test_custom_token_validation();
     test_fresh_normal_mode_persists_token_across_restarts();
     test_enabled_without_token_preserves_port_and_persists_token();
     test_preconfigured_token_and_ephemeral_fresh_setup();

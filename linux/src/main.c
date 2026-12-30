@@ -72,6 +72,7 @@ static void print_help(void) {
         "  tailremote direct on [--port N]    Enable Direct Network (LAN / VPN) listener\n"
         "  tailremote direct off              Disable Direct Network listener\n"
         "  tailremote direct rotate-token     Generate a new Direct Network access token\n"
+        "  tailremote direct set-token <TOKEN>  Set a custom Direct Network access token\n"
         "  tailremote direct port <N>         Set Direct Network listener port\n"
         "  tailremote direct status           Show Direct Network status and share URLs\n"
         "  tailremote direct token            Print the Direct Network access token\n"
@@ -542,6 +543,10 @@ static int cmd_up(int argc, char **argv) {
             cfg.direct_mode = true;
         } else if (strcmp(argv[i], "--token") == 0 && i + 1 < argc) {
             cfg.direct_token = argv[++i];
+            if (!tr_host_is_valid_direct_token(cfg.direct_token)) {
+                fprintf(stderr, "Invalid --token: must be 4-64 characters, letters/digits/- _ . ~ only\n");
+                return 1;
+            }
         } else if (strcmp(argv[i], "--no-serve") == 0) {
             cfg.no_serve = true;
         } else if (strcmp(argv[i], "--allow-local") == 0) {

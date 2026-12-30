@@ -21,6 +21,20 @@ using namespace tv;
     } while (0)
 
 int main() {
+    // 0. Custom Direct Network tokens: 4..64 bytes, [A-Za-z0-9._~-] only.
+    CHECK(isValidCustomDirectToken("My-LAN_1.0~"));
+    CHECK(isValidCustomDirectToken("ABCD23"));
+    CHECK(!isValidCustomDirectToken("abc"));
+    CHECK(!isValidCustomDirectToken(""));
+    CHECK(!isValidCustomDirectToken("has space"));
+    CHECK(!isValidCustomDirectToken("bad/token"));
+    CHECK(!isValidCustomDirectToken("bad?token"));
+    CHECK(!isValidCustomDirectToken("bad&token"));
+    CHECK(!isValidCustomDirectToken("bad%token"));
+    CHECK(!isValidCustomDirectToken("bad;token"));
+    CHECK(!isValidCustomDirectToken(std::string(65, 'a')));
+    CHECK(isValidCustomDirectToken(std::string(64, 'a')));
+
     // 1. Excluded IPv4 ranges (loopback, link-local, RFC 2544 benchmark/proxy TUN 198.18.0.0/15)
     CHECK(isExcludedDirectIPv4("127.0.0.1"));
     CHECK(isExcludedDirectIPv4("169.254.1.2"));

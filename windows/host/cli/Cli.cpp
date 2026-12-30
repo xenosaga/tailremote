@@ -1,6 +1,7 @@
 #include "Cli.h"
 #include "CliInternal.h"
 #include "DirectNetwork.h"
+#include "DirectReport.h"
 #include "HttpClient.h"
 #include "I18n.h"
 #include "SettingsStore.h"
@@ -88,9 +89,11 @@ void printHelp() {
         "  tailremote status                  Show host status, URL, displays, and online peers\n"
         "  tailremote url                     Print this device's HTTPS remote desktop URL\n"
         "  tailremote update                  Check for updates and install if available\n"
-        "  tailremote direct on [--port N]    Enable Direct Network (LAN / VPN) listener\n"
+        "  tailremote direct on [--port N] [--token TOKEN]  Enable Direct Network (LAN / VPN) listener\n"
         "  tailremote direct off              Disable Direct Network listener\n"
         "  tailremote direct rotate-token     Generate a new Direct Network passcode\n"
+        "  tailremote direct set-token <TOKEN>  Set a custom Direct Network passcode\n"
+        "  tailremote direct report           Report LAN IP + passcode to host registry\n"
         "  tailremote display add [--width W] [--height H] [--hidpi]\n"
         "                                     Create or resize the virtual display\n"
         "  tailremote display remove          Remove the virtual display\n"
@@ -190,14 +193,22 @@ std::optional<int> intFlag(const std::string& name, const std::vector<std::strin
     return std::nullopt;
 }
 
+std::optional<std::string> tokenFlag(const std::vector<std::string>& args) {
+    for (size_t i = 0; i + 1 < args.size(); ++i) {
+        if (args[i] == "--token") return args[i + 1];
+    }
+    return std::nullopt;
+}
+
 int runDirect(const std::vector<std::string>& args) {
     if (args.size() < 3) {
-        return fail("Usage: tailremote direct on [--port N] | off | rotate-token");
+        return fail("Usage: tailremote direct on [--port N] [--token TOKEN] | off | rotate-token | set-token <TOKEN>");
     }
     const std::string& action = args[2];
     auto payloadDoc = MutJsonDoc::object();
     std::optional<bool> setEnabled;
     std::optional<int> setPort;
+    std::optional<std::string> setToken;
     bool rotateToken = false;
     if (action == "on") {
         setEnabled = true;
@@ -206,15 +217,32 @@ int runDirect(const std::vector<std::string>& args) {
             setPort = *port;
             payloadDoc.root().set("port", *port);
         }
+        if (auto tok = tokenFlag(args)) {
+            setToken = *tok;
+            payloadDoc.root().set("token", *tok);
+        }
     } else if (action == "off") {
         setEnabled = false;
         payloadDoc.root().set("enabled", false);
     } else if (action == "rotate-token") {
         rotateToken = true;
         payloadDoc.root().set("rotateToken", true);
+    } else if (action == "set-token") {
+        if (args.size() != 4) return fail("Usage: tailremote direct set-token <TOKEN>");
+        setToken = args[3];
+        payloadDoc.root().set("token", args[3]);
+    } else if (action == "report") {
+        if (args.size() != 3) return fail("Usage: tailremote direct report");
+        if (reportDirectShareNow(loadDirectConfig())) {
+            std::fputs("Reported Direct Network URL to host registry.\n", stdout);
+            return 0;
+        }
+        return fail("Could not report to host registry (is Direct Network enabled with a token?).");
     } else {
         return fail("Unknown direct subcommand: " + action);
     }
+    if (setToken && !isValidCustomDirectToken(*setToken))
+        return fail("Token must be 4-64 characters: letters, digits, - _ . ~ only.");
 
     auto res = localApi(L"POST", L"/api/direct", payloadDoc.dump(), 10000);
     if (res.status == 0) {
@@ -231,7 +259,9 @@ int runDirect(const std::vector<std::string>& args) {
                 return fail("Direct port must be between 1024 and 65535 (excluding 7443 and 17581).");
             cfg.port = static_cast<uint16_t>(*setPort);
         }
-        if (rotateToken || (cfg.enabled && cfg.token.empty())) {
+        if (setToken) {
+            cfg.token = *setToken;
+        } else if (rotateToken || (cfg.enabled && cfg.token.empty())) {
             std::string tokErr;
             cfg.token = generateDirectToken(&tokErr);
             if (cfg.token.empty()) return fail(tokErr.empty() ? "Failed to generate random token" : tokErr);

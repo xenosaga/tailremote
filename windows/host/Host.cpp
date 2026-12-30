@@ -1,6 +1,7 @@
 #include <winsock2.h>
 #include "Host.h"
 #include "HostInternal.h"
+#include "DirectReport.h"
 #include "mdns/DirectMdns.h"
 #include "DisplayModes.h"
 #include "Firewall.h"
@@ -457,7 +458,11 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
                     return replyError(res, "Direct port must be between 1024 and 65535 (excluding 7443 and 17581).", 400);
                 next.port = static_cast<uint16_t>(p);
             }
-            if (body.boolean("rotateToken", false) || (next.enabled && next.token.empty())) {
+            if (auto tv = body["token"]; !tv.isNull()) {
+                if (!tv.isString() || !isValidCustomDirectToken(tv.str()))
+                    return replyError(res, "Token must be 4-64 characters: letters, digits, - _ . ~ only.", 400);
+                next.token = tv.str();
+            } else if (body.boolean("rotateToken", false) || (next.enabled && next.token.empty())) {
                 std::string tokErr;
                 next.token = generateDirectToken(&tokErr);
                 if (next.token.empty()) return replyError(res, tokErr.empty() ? "Failed to generate random token" : tokErr, 500);
@@ -480,6 +485,7 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             if (!ok) {
                 return replyError(res, applyErr.empty() ? "Could not apply Direct Network settings" : applyErr, 500);
             }
+            if (next.enabled && !next.token.empty()) reportDirectShareAsync(next);
             std::lock_guard lock(mutex);
             reply(res, directStatusDoc(directCfg, directError, true));
         }
@@ -498,6 +504,8 @@ bool serve(bool test, std::atomic_bool& quitting, void* fixtureWindow, const cha
             directBindPending.store(true, std::memory_order_release);
         }
     }
+    if (!test && directCfg.enabled && !directCfg.token.empty())
+        reportDirectShareAsync(directCfg);
     rtc.startHevcProbe();
     if (test) refresh();
     std::jthread maintenance([&](std::stop_token stop){

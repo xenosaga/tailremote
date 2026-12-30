@@ -177,7 +177,7 @@ float desiredCardHeight() {
         return (isTailscaleHttpsRequired() || isTailscaleUnexpectedError()) ? 114.0f : 72.0f;
     }
     if (model.directEnabled)
-        return model.directError.empty() ? 182.0f : 224.0f;
+        return model.directError.empty() ? 212.0f : 254.0f;
     return model.directError.empty() ? 72.0f : 114.0f;
 }
 
@@ -326,6 +326,8 @@ void layout() {
     putScrollable(NoInterface, 36, cardTop + 92 + dirErrShift, std::min(260, width - 160), 20);
     putScrollable(DirCopyBtn, 36, cardTop + 127 + dirErrShift, 116, 30);
     putScrollable(DirResetBtn, 160, cardTop + 127 + dirErrShift, 34, 30);
+    putScrollable(DirSetTokenBtn, 202, cardTop + 127 + dirErrShift, 110, 30);
+    putScrollable(DirRegistryBtn, 36, cardTop + 165 + dirErrShift, 190, 30);
     putScrollable(DirQrBtn, width - 36 - 88, cardTop + 78 + dirErrShift, 88, 88);
 
     layoutDevices();
@@ -347,7 +349,7 @@ void layout() {
     put(RemoteUnlock, unlockX, height - 35, unlockW, 24);
     put(Login, loginX, height - 35, loginW, 24);
 
-    for (int id : {RemoteUnlock, DirPortPill, DirResetBtn, FooterVersion}) {
+    for (int id : {RemoteUnlock, DirPortPill, DirResetBtn, DirSetTokenBtn, FooterVersion}) {
         TOOLINFOW tool{sizeof tool};
         tool.hwnd = window;
         tool.uId = id;
@@ -432,6 +434,7 @@ void render(bool forceLayout) {
         updateTooltipText(RemoteUnlock, T(tv::i18n::Key::RemoteUnlockTooltip));
         updateTooltipText(DirPortPill, T(tv::i18n::Key::DirectPortTooltip));
         updateTooltipText(DirResetBtn, T(tv::i18n::Key::DirectRotateTooltip));
+        updateTooltipText(DirSetTokenBtn, T(tv::i18n::Key::DirectSetTokenTitle));
         needLayout = true;
     }
 
@@ -518,6 +521,8 @@ void render(bool forceLayout) {
     set(DirectSubtitle, sub);
     set(DirCopyAiBtn, T(dirAiCopied ? tv::i18n::Key::AiCopiedBtn : tv::i18n::Key::AiCopyBtn));
     set(DirCopyBtn, T(directCopied ? tv::i18n::Key::BtnCopied : tv::i18n::Key::BtnCopyLink));
+    set(DirSetTokenBtn, T(tv::i18n::Key::DirectSetTokenBtn));
+    set(DirRegistryBtn, T(tv::i18n::Key::DirectRegistryBtn));
     if (dirAiCopied != c.dirAiCopied) {
         c.dirAiCopied = dirAiCopied;
         needLayout = true;
@@ -554,6 +559,8 @@ void render(bool forceLayout) {
     showIfChanged(NoInterface, showExpanded && model.directAddresses.empty());
     showIfChanged(DirCopyBtn, showExpanded);
     showIfChanged(DirResetBtn, showExpanded);
+    showIfChanged(DirSetTokenBtn, showExpanded);
+    showIfChanged(DirRegistryBtn, showExpanded);
     showIfChanged(DirQrBtn, showExpanded && directQr.has_value());
 
     enableIfChanged(DirToggle, model.reachable);
@@ -561,6 +568,8 @@ void render(bool forceLayout) {
     enableIfChanged(DirPortPill, model.reachable);
     enableIfChanged(DirCopyBtn, showExpanded && !share.empty());
     enableIfChanged(DirResetBtn, showExpanded && model.reachable);
+    enableIfChanged(DirSetTokenBtn, showExpanded && model.reachable);
+    enableIfChanged(DirRegistryBtn, showExpanded && model.reachable);
     enableIfChanged(DirQrBtn, showExpanded && directQr.has_value());
 
     if (model.directEnabled != c.directEnabled) {

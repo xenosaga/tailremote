@@ -23,6 +23,8 @@ struct DirectInterface {
 bool isValidDirectPort(int port);
 std::string generateDirectToken(std::string* err = nullptr);
 bool isShortDirectToken(std::string_view token);
+/* Custom tokens: 4..64 bytes, ASCII letters/digits plus - _ . ~ only. */
+bool isValidCustomDirectToken(std::string_view token);
 std::string normalizeShortDirectCandidate(std::string_view candidate);
 bool directTokenMatches(std::string_view candidate, std::string_view expected);
 bool constantTimeEqual(std::string_view a, std::string_view b);

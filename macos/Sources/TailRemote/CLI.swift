@@ -76,9 +76,10 @@ enum TailRemoteCLI {
           tailremote display add --width W --height H [--hidpi]
                                              Create a virtual display
           tailremote display remove          Remove the virtual display
-          tailremote direct on [--port N]    Enable Direct Network (LAN / VPN) listener
+          tailremote direct on [--port N] [--token TOKEN]  Enable Direct Network (LAN / VPN) listener
           tailremote direct off              Disable Direct Network listener
           tailremote direct rotate-token     Generate a new Direct Network access token
+          tailremote direct set-token <TOKEN>  Set a custom Direct Network access token
           tailremote wake <peer|mac>         Send Wake-on-LAN packet to an offline peer or MAC
           tailremote --help                  Show this help message
 
@@ -282,18 +283,24 @@ enum TailRemoteCLI {
     @inline(never)
     private static func runDirect(args: [String]) -> Int32 {
         guard let action = args.first else {
-            return failC("Usage: tailremote direct on [--port N] | off | rotate-token")
+            return failC("Usage: tailremote direct on [--port N] [--token TOKEN] | off | rotate-token | set-token <TOKEN>")
         }
         var setEnabled: Bool?
         var setPort: Int?
+        var setToken: String?
         var rotateToken = false
         let json: String
         switch action {
         case "on":
             setEnabled = true
             setPort = intFlag("--port", in: args)
-            if let p = setPort {
+            setToken = stringFlag("--token", in: args)
+            if let p = setPort, let t = setToken {
+                json = "{\"enabled\":true,\"port\":" + String(p) + ",\"token\":\"" + t + "\"}"
+            } else if let p = setPort {
                 json = "{\"enabled\":true,\"port\":" + String(p) + "}"
+            } else if let t = setToken {
+                json = "{\"enabled\":true,\"token\":\"" + t + "\"}"
             } else {
                 json = "{\"enabled\":true}"
             }
@@ -303,8 +310,17 @@ enum TailRemoteCLI {
         case "rotate-token":
             rotateToken = true
             json = "{\"rotateToken\":true}"
+        case "set-token":
+            guard args.count == 2, let t = args.dropFirst().first else {
+                return failC("Usage: tailremote direct set-token <TOKEN>")
+            }
+            setToken = t
+            json = "{\"token\":\"" + t + "\"}"
         default:
             return fail("Unknown direct subcommand: " + action)
+        }
+        if let setToken, !DirectNetworkConfig.isValidCustomToken(setToken) {
+            return failC("Token must be 4-64 characters: letters, digits, - _ . ~ only.")
         }
 
         let result = localRequest(method: "POST", path: "/api/direct", body: Data(json.utf8), timeout: 10)
@@ -318,7 +334,9 @@ enum TailRemoteCLI {
                 }
                 cfg.port = UInt16(port)
             }
-            if rotateToken || (cfg.enabled && cfg.token.isEmpty) {
+            if let setToken {
+                cfg.token = setToken
+            } else if rotateToken || (cfg.enabled && cfg.token.isEmpty) {
                 cfg.token = DirectNetworkConfig.generateToken()
             }
             do {
@@ -744,6 +762,12 @@ enum TailRemoteCLI {
     private static func intFlag(_ flag: UnsafePointer<CChar>, in args: [String]) -> Int? {
         guard let idx = args.firstIndex(of: String(cString: flag)), idx + 1 < args.count else { return nil }
         return Int(args[idx + 1])
+    }
+
+    @inline(never)
+    private static func stringFlag(_ flag: UnsafePointer<CChar>, in args: [String]) -> String? {
+        guard let idx = args.firstIndex(of: String(cString: flag)), idx + 1 < args.count else { return nil }
+        return args[idx + 1]
     }
 
     @inline(never)

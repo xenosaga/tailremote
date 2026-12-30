@@ -113,6 +113,19 @@ int tr_host_generate_direct_token(char *out, size_t cap) {
     return 0;
 }
 
+bool tr_host_is_valid_direct_token(const char *token) {
+    if (!token) return false;
+    size_t len = strlen(token);
+    if (len < 4 || len > 64) return false;
+    for (size_t i = 0; i < len; ++i) {
+        unsigned char c = (unsigned char)token[i];
+        bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                  (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~';
+        if (!ok) return false;
+    }
+    return true;
+}
+
 bool tr_host_is_short_direct_token(const char *token) {
     if (!token) return false;
     size_t len = strlen(token);

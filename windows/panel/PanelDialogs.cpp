@@ -449,9 +449,10 @@ void paintRegistryPopover(HWND w) {
         drawText(T(tv::i18n::Key::DirectRegistryTitle), theme.fmtSemiBold.Get(), pad, pxf(12.0f),
                  float(cw) - pad * 2.0f, pxf(18.0f), theme.ink);
 
-        // Rounded frames behind host and port edits.
-        fillRoundRect(pad, pxf(36.0f), pxf(170.0f), pxf(28.0f), pxf(7.0f), theme.bg, theme.line, 1.0f, 1.0f);
-        fillRoundRect(pad + pxf(178.0f), pxf(36.0f), pxf(52.0f), pxf(28.0f), pxf(7.0f), theme.bg, theme.line, 1.0f, 1.0f);
+        // Rounded frames behind host and port edits (7-unit inset from the edits in
+        // layoutRegistryControls: host 21..183, port 191..243).
+        fillRoundRect(pad, pxf(36.0f), pxf(176.0f), pxf(28.0f), pxf(7.0f), theme.bg, theme.line, 1.0f, 1.0f);
+        fillRoundRect(pad + pxf(170.0f), pxf(36.0f), pxf(66.0f), pxf(28.0f), pxf(7.0f), theme.bg, theme.line, 1.0f, 1.0f);
 
         std::wstring hint = dialogs.registryHintText.empty() ? T(tv::i18n::Key::DirectRegistryHint)
                                                              : dialogs.registryHintText;
@@ -490,9 +491,11 @@ void layoutRegistryControls(HWND w, int s) {
         if (h) MoveWindow(h, dpx(x), dpx(y), dpx(cw), dpx(ch), TRUE);
     };
     mv(dialogs.registryHostEdit, 21, 41, 162, 18);
-    mv(dialogs.registryPortEdit, 199, 41, 44, 18);
+    mv(dialogs.registryPortEdit, 191, 41, 52, 18);
     mv(dialogs.registryEnableChk, 21, 74, 150, 20);
-    mv(dialogs.registryApplyBtn, 222, 36, 90, 28);
+    // Apply sits directly below the port edit (same left edge, 191..281),
+    // clear of the Enable sync checkbox (ends 171).
+    mv(dialogs.registryApplyBtn, 191, 72, 90, 28);
     InvalidateRect(w, nullptr, TRUE);
 }
 } // namespace
@@ -577,7 +580,7 @@ void openRegistryPopover() {
     RECT pr = controlScreenRect(DirRegistryBtn);
     MONITORINFO mi{sizeof mi};
     GetMonitorInfoW(MonitorFromWindow(mainWindow, MONITOR_DEFAULTTONEAREST), &mi);
-    int w = px(326), h = px(140);
+    int w = px(355), h = px(140);
     int x = std::clamp<int>(pr.left, mi.rcWork.left + 6, mi.rcWork.right - w - 6);
     int y = pr.bottom + px(6);
     if (y + h > mi.rcWork.bottom - 6)

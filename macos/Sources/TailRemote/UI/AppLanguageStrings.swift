@@ -26,6 +26,17 @@ extension AppLanguage {
     // English-only technical/backend errors (AppLanguage.t falls back to "en" automatically).
     private static let englishOnlyStrings: [String: String] = [
         "direct.noInterface": "No active network connection",
+        "direct.setTokenBtn": "Set passcode",
+        "direct.setTokenTitle": "Custom Direct Network Passcode",
+        "direct.setTokenPlaceholder": "e.g. My-LAN_1.0~",
+        "direct.setTokenHint": "4–64 characters: letters, digits, - _ . ~ only. Existing sessions are signed out.",
+        "direct.invalidToken": "Passcode must be 4–64 characters: letters, digits, - _ . ~ only.",
+        "direct.apply": "Apply",
+        "direct.registryBtn": "Registry",
+        "direct.registryTitle": "Host registry server",
+        "direct.registryHint": "Server that lists this host's LAN link. Host or IP and port.",
+        "direct.registryInvalid": "Enter a valid host/IP and a port between 1 and 65535.",
+        "direct.registryEnabled": "Enable sync",
         "devices.errorTitle": "Could not load devices",
         "update.checkFailedTitle": "Update check failed",
         "alert.openFailed": "Could not open {name}",

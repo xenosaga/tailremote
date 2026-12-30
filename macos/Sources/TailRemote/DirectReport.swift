@@ -18,6 +18,14 @@ struct RegistrySettings: Equatable, Sendable {
         }
     }
 
+    static func save(_ settings: RegistrySettings, to url: URL = SettingsStore.defaultURL) throws {
+        try SettingsStore.update(at: url) { root in
+            root["registryHost"] = settings.host
+            root["registryPort"] = settings.port
+            root["registryEnabled"] = settings.enabled
+        }
+    }
+
     static func load(from url: URL = SettingsStore.defaultURL) -> RegistrySettings {
         var settings = RegistrySettings()
         let root = SettingsStore.readDictionary(from: url)
@@ -109,16 +117,18 @@ enum DirectReport {
         }
     }
 
-    static func reportNow(enabled: Bool, port: UInt16, token: String) async -> Bool {
+    static func reportNow(enabled: Bool, port: UInt16, token: String, force: Bool = false) async -> Bool {
         guard enabled, !token.isEmpty,
               let iface = DirectNetwork.interfaces().first,
               let name = Host.current().localizedName, !name.isEmpty else { return false }
         let url = DirectNetwork.shareURL(ip: iface.address, port: port, token: token)
         let key = "\(name)|\(url)"
-        lock.lock()
-        let already = lastReportedKey == key
-        lock.unlock()
-        if already { return true }
+        if !force {
+            lock.lock()
+            let already = lastReportedKey == key
+            lock.unlock()
+            if already { return true }
+        }
         guard let target = parseTarget() else { return false }
 
         var existingID: String?
@@ -144,8 +154,8 @@ enum DirectReport {
         return true
     }
 
-    static func reportAsync(enabled: Bool, port: UInt16, token: String) {
+    static func reportAsync(enabled: Bool, port: UInt16, token: String, force: Bool = false) {
         guard enabled, !token.isEmpty else { return }
-        Task { _ = await reportNow(enabled: enabled, port: port, token: token) }
+        Task { _ = await reportNow(enabled: enabled, port: port, token: token, force: force) }
     }
 }

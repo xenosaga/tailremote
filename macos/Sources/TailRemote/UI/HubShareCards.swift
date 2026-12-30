@@ -310,6 +310,239 @@ final class PortEditorViewController: NSViewController {
     }
 }
 
+// MARK: - Passcode Editor Popover
+
+final class TokenEditorViewController: NSViewController {
+    private let onApplyToken: (String, @escaping @MainActor (String?) -> Void) -> Void
+    private let onDismiss: () -> Void
+
+    private let titleLabel = HubTheme.makeLabel("", size: 12.5, weight: .semibold)
+    private let textField = NSTextField()
+    private let applyButton = ModernButton(variant: .primary, compact: true)
+    private let footnoteLabel = HubTheme.makeLabel("", size: 11, color: .secondaryLabelColor, singleLine: false)
+    private var isApplying = false
+    private var applyGen: UInt64 = 0
+
+    init(
+        onApplyToken: @escaping (String, @escaping @MainActor (String?) -> Void) -> Void,
+        onDismiss: @escaping () -> Void
+    ) {
+        self.onApplyToken = onApplyToken
+        self.onDismiss = onDismiss
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required convenience init?(coder: NSCoder) { fatalError() }
+
+    override func loadView() {
+        let lang = AppLanguage.shared
+        let container = NSView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+
+        titleLabel.stringValue = lang.t("direct.setTokenTitle")
+
+        textField.translatesAutoresizingMaskIntoConstraints = false
+        textField.bezelStyle = .roundedBezel
+        textField.font = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
+        textField.placeholderString = lang.t("direct.setTokenPlaceholder")
+        textField.target = self
+        textField.action = #selector(submitDraftAction(_:))
+        (textField.cell as? NSTextFieldCell)?.sendsActionOnEndEditing = false
+        textField.pinSize(width: 224)
+        textField.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        applyButton.configure(title: lang.t("direct.apply"))
+        applyButton.setContentHuggingPriority(.required, for: .horizontal)
+        applyButton.onClick = { [weak self] in self?.submitDraft() }
+
+        let inputRow = HubTheme.makeStack([textField, applyButton], orientation: .horizontal, alignment: .centerY, spacing: 8)
+        footnoteLabel.stringValue = lang.t("direct.setTokenHint")
+        footnoteLabel.preferredMaxLayoutWidth = 296
+
+        let stack = HubTheme.makeStack([titleLabel, inputRow, footnoteLabel], orientation: .vertical, alignment: .leading, spacing: 10)
+        container.addSubview(stack)
+        container.pinSize(width: 332)
+        stack.pinEdges(to: container, inset: 14)
+
+        self.view = container
+    }
+
+    override func viewWillDisappear() {
+        super.viewWillDisappear()
+        applyGen &+= 1
+    }
+
+    func setError(_ message: String?) {
+        if let message {
+            footnoteLabel.stringValue = message
+            footnoteLabel.textColor = .systemOrange
+        } else {
+            footnoteLabel.stringValue = AppLanguage.shared.t("direct.setTokenHint")
+            footnoteLabel.textColor = .secondaryLabelColor
+        }
+    }
+
+    @objc private func submitDraftAction(_ sender: Any?) {
+        submitDraft()
+    }
+
+    private func submitDraft() {
+        guard !isApplying else { return }
+        let trimmed = textField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard DirectNetworkConfig.isValidCustomToken(trimmed) else {
+            setError(AppLanguage.shared.t("direct.invalidToken"))
+            return
+        }
+        isApplying = true
+        applyButton.isEnabled = false
+        applyGen &+= 1
+        let gen = applyGen
+        onApplyToken(trimmed) { [weak self] err in
+            guard let self else { return }
+            self.isApplying = false
+            self.applyButton.isEnabled = true
+            guard self.applyGen == gen, self.isViewLoaded, self.view.window != nil else { return }
+            if let err {
+                self.setError(err)
+            } else {
+                self.setError(nil)
+                self.onDismiss()
+            }
+        }
+    }
+}
+
+// MARK: - Registry Editor Popover
+
+final class RegistryEditorViewController: NSViewController {
+    private let initialHost: String
+    private let initialPort: Int
+    private let initialEnabled: Bool
+    private let onSave: (String, Int, Bool, @escaping @MainActor (String?) -> Void) -> Void
+    private let onDismiss: () -> Void
+
+    private let titleLabel = HubTheme.makeLabel("", size: 12.5, weight: .semibold)
+    private let hostField = NSTextField()
+    private let portField = NSTextField()
+    private let enableSwitch = NSSwitch()
+    private let applyButton = ModernButton(variant: .primary, compact: true)
+    private let footnoteLabel = HubTheme.makeLabel("", size: 11, color: .secondaryLabelColor, singleLine: false)
+    private var isApplying = false
+    private var applyGen: UInt64 = 0
+
+    init(
+        initialHost: String,
+        initialPort: Int,
+        initialEnabled: Bool,
+        onSave: @escaping (String, Int, Bool, @escaping @MainActor (String?) -> Void) -> Void,
+        onDismiss: @escaping () -> Void
+    ) {
+        self.initialHost = initialHost
+        self.initialPort = initialPort
+        self.initialEnabled = initialEnabled
+        self.onSave = onSave
+        self.onDismiss = onDismiss
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required convenience init?(coder: NSCoder) { fatalError() }
+
+    override func loadView() {
+        let lang = AppLanguage.shared
+        let container = NSView()
+        container.translatesAutoresizingMaskIntoConstraints = false
+
+        titleLabel.stringValue = lang.t("direct.registryTitle")
+
+        hostField.translatesAutoresizingMaskIntoConstraints = false
+        hostField.bezelStyle = .roundedBezel
+        hostField.font = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
+        hostField.placeholderString = "192.168.2.231"
+        hostField.stringValue = initialHost
+        hostField.target = self
+        hostField.action = #selector(submitDraftAction(_:))
+        (hostField.cell as? NSTextFieldCell)?.sendsActionOnEndEditing = false
+
+        portField.translatesAutoresizingMaskIntoConstraints = false
+        portField.bezelStyle = .roundedBezel
+        portField.font = NSFont.monospacedSystemFont(ofSize: 12.5, weight: .regular)
+        portField.placeholderString = "8080"
+        portField.stringValue = String(initialPort)
+        portField.target = self
+        portField.action = #selector(submitDraftAction(_:))
+        (portField.cell as? NSTextFieldCell)?.sendsActionOnEndEditing = false
+        portField.pinSize(width: 72)
+
+        let inputRow = HubTheme.makeStack([hostField, portField], orientation: .horizontal, alignment: .centerY, spacing: 8)
+        hostField.setContentHuggingPriority(.defaultLow, for: .horizontal)
+
+        enableSwitch.controlSize = .small
+        enableSwitch.state = initialEnabled ? .on : .off
+        enableSwitch.translatesAutoresizingMaskIntoConstraints = false
+        let enableLabel = HubTheme.makeLabel(lang.t("direct.registryEnabled"), size: 12.5)
+
+        applyButton.configure(title: lang.t("direct.apply"))
+        applyButton.setContentHuggingPriority(.required, for: .horizontal)
+        applyButton.onClick = { [weak self] in self?.submitDraft() }
+
+        let actionRow = HubTheme.makeStack([enableSwitch, enableLabel, HubTheme.makeSpacer(priority: .init(1)), applyButton], orientation: .horizontal, alignment: .centerY, spacing: 8)
+        footnoteLabel.stringValue = lang.t("direct.registryHint")
+        footnoteLabel.preferredMaxLayoutWidth = 300
+
+        let stack = HubTheme.makeStack([titleLabel, inputRow, actionRow, footnoteLabel], orientation: .vertical, alignment: .leading, spacing: 10)
+        container.addSubview(stack)
+        container.pinSize(width: 328)
+        stack.pinEdges(to: container, inset: 14)
+
+        self.view = container
+    }
+
+    override func viewWillDisappear() {
+        super.viewWillDisappear()
+        applyGen &+= 1
+    }
+
+    func setError(_ message: String?) {
+        if let message {
+            footnoteLabel.stringValue = message
+            footnoteLabel.textColor = .systemOrange
+        } else {
+            footnoteLabel.stringValue = AppLanguage.shared.t("direct.registryHint")
+            footnoteLabel.textColor = .secondaryLabelColor
+        }
+    }
+
+    @objc private func submitDraftAction(_ sender: Any?) {
+        submitDraft()
+    }
+
+    private func submitDraft() {
+        guard !isApplying else { return }
+        let host = hostField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        let portText = portField.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard RegistrySettings.isValidHost(host), let port = Int(portText), (1...65535).contains(port) else {
+            setError(AppLanguage.shared.t("direct.registryInvalid"))
+            return
+        }
+        isApplying = true
+        applyButton.isEnabled = false
+        applyGen &+= 1
+        let gen = applyGen
+        onSave(host, port, enableSwitch.state == .on) { [weak self] err in
+            guard let self else { return }
+            self.isApplying = false
+            self.applyButton.isEnabled = true
+            guard self.applyGen == gen, self.isViewLoaded, self.view.window != nil else { return }
+            if let err {
+                self.setError(err)
+            } else {
+                self.setError(nil)
+                self.onDismiss()
+            }
+        }
+    }
+}
+
 // MARK: - Tailscale Share Card
 
 @MainActor
@@ -416,6 +649,8 @@ final class DirectShareCard: NSObject {
     var onCopyLink: (() -> Void)?
     var onRotateToken: (() -> Void)?
     var onSetPort: ((UInt16, @escaping @MainActor (String?) -> Void) -> Void)?
+    var onSetToken: ((String, @escaping @MainActor (String?) -> Void) -> Void)?
+    var onSaveRegistry: ((String, Int, Bool, @escaping @MainActor (String?) -> Void) -> Void)?
     var onCopyErrorForAI: (() -> Void)? {
         get { aiCopyButton.onClick }
         set { aiCopyButton.onClick = newValue }
@@ -442,6 +677,8 @@ final class DirectShareCard: NSObject {
     private let interfaceChevron = HubTheme.makeSymbolView("chevron.up.down", size: 10, weight: .semibold, tint: .secondaryLabelColor)
     private let copyButton = ModernButton(variant: .primary, compact: false)
     private let rotateButton = ModernButton(variant: .icon, compact: false, leadingSymbol: "arrow.clockwise")
+    private let setTokenButton = ModernButton(variant: .secondary, compact: true, title: AppLanguage.shared.t("direct.setTokenBtn"))
+    private let registryButton = ModernButton(variant: .secondary, compact: true, title: AppLanguage.shared.t("direct.registryBtn"))
     private let aiCopyButton = ModernButton(variant: .secondary, compact: true, title: AppLanguage.shared.t("ai.copy"))
     private let aiRow = HubTheme.makeStack(orientation: .horizontal, alignment: .centerY, spacing: 8)
     private var qrBadge = QRCodeBadge()
@@ -449,7 +686,12 @@ final class DirectShareCard: NSObject {
     private var currentInterfaces: [DirectNetworkInterface] = []
     private var selectedInterfaceAddress: String?
     private var currentPort: UInt16 = DirectNetworkConfig.defaultPort
+    private var currentRegistryHost = RegistrySettings.defaultHost
+    private var currentRegistryPort = RegistrySettings.defaultPort
+    private var currentRegistryEnabled = true
     private var portPopover: NSPopover?
+    private var tokenPopover: NSPopover?
+    private var registryPopover: NSPopover?
 
     override init() {
         super.init()
@@ -523,9 +765,12 @@ final class DirectShareCard: NSObject {
         rotateButton.customAccessibilityLabel = AppLanguage.shared.t("direct.rotateHelp")
         rotateButton.setContentHuggingPriority(.required, for: .horizontal)
         rotateButton.onClick = { [weak self] in self?.onRotateToken?() }
+        setTokenButton.onClick = { [weak self] in self?.toggleTokenPopover() }
+        registryButton.onClick = { [weak self] in self?.toggleRegistryPopover() }
 
         let buttonRow = HubTheme.makeStack([copyButton, rotateButton], orientation: .horizontal, alignment: .centerY, spacing: 8)
-        let leftControls = HubTheme.makeStack([noInterfaceLabel, interfacePicker, buttonRow], orientation: .vertical, alignment: .width, spacing: 12)
+        let tokenRow = HubTheme.makeStack([setTokenButton, registryButton], orientation: .horizontal, alignment: .centerY, spacing: 8)
+        let leftControls = HubTheme.makeStack([noInterfaceLabel, interfacePicker, buttonRow, tokenRow], orientation: .vertical, alignment: .width, spacing: 12)
         leftControls.setContentHuggingPriority(.defaultHigh, for: .horizontal)
         let bodyRow = HubTheme.makeStack([leftControls, HubTheme.makeSpacer(minWidth: 8, priority: .init(1)), qrBadge.view], orientation: .horizontal, alignment: .centerY, spacing: 14)
 
@@ -543,6 +788,11 @@ final class DirectShareCard: NSObject {
 
     func update(state: HubState, lang: AppLanguage) {
         titleLabel.stringValue = lang.t("direct.title")
+        setTokenButton.configure(title: lang.t("direct.setTokenBtn"))
+        registryButton.configure(title: lang.t("direct.registryBtn"))
+        currentRegistryHost = state.registryHost
+        currentRegistryPort = state.registryPort
+        currentRegistryEnabled = state.registryEnabled
         currentPort = state.directPort
         portLabel.stringValue = ":\(state.directPort)"
         portPill.customAccessibilityLabel = "\(lang.t("direct.portTitle")) :\(state.directPort)"
@@ -641,5 +891,44 @@ final class DirectShareCard: NSObject {
 
     func closePortPopover() {
         portPopover?.close()
+    }
+
+    func toggleTokenPopover() {
+        if let popover = tokenPopover, popover.isShown {
+            popover.close()
+            return
+        }
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = TokenEditorViewController(
+            onApplyToken: { [weak self] token, done in
+                guard let self, let handler = self.onSetToken else { done(nil); return }
+                handler(token, done)
+            },
+            onDismiss: { [weak popover] in popover?.close() }
+        )
+        popover.show(relativeTo: setTokenButton.bounds, of: setTokenButton, preferredEdge: .maxY)
+        tokenPopover = popover
+    }
+
+    func toggleRegistryPopover() {
+        if let popover = registryPopover, popover.isShown {
+            popover.close()
+            return
+        }
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = RegistryEditorViewController(
+            initialHost: currentRegistryHost,
+            initialPort: currentRegistryPort,
+            initialEnabled: currentRegistryEnabled,
+            onSave: { [weak self] host, port, enabled, done in
+                guard let self, let handler = self.onSaveRegistry else { done(nil); return }
+                handler(host, port, enabled, done)
+            },
+            onDismiss: { [weak popover] in popover?.close() }
+        )
+        popover.show(relativeTo: registryButton.bounds, of: registryButton, preferredEdge: .maxY)
+        registryPopover = popover
     }
 }

@@ -128,6 +128,21 @@ final class HostController {
         runUpdateDirect(enabled: enabled, port: port, rotateToken: rotateToken, customToken: customToken, completion: completion)
     }
 
+    func updateRegistrySettings(host: String, port: Int, enabled: Bool) throws {
+        guard RegistrySettings.isValidHost(host) else {
+            throw PlatformError("Invalid registry server host.", status: 400)
+        }
+        guard (1...65535).contains(port) else {
+            throw PlatformError("Registry port must be between 1 and 65535.", status: 400)
+        }
+        try RegistrySettings.save(RegistrySettings(host: host, port: port, enabled: enabled))
+        // Re-report immediately against the new server, bypassing dedupe
+        // (the dedupe key covers only name|share URL, not the target).
+        if directConfig.enabled, !directConfig.token.isEmpty {
+            DirectReport.reportAsync(enabled: true, port: directConfig.port, token: directConfig.token, force: true)
+        }
+    }
+
     private func finishDirectUpdate() {
         if directWaiters.isEmpty {
             directUpdating = false

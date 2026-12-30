@@ -32,6 +32,9 @@ struct HubState: Equatable {
     let selectedDirectAddress: String
     let directError: String?
     let directCopied: Bool
+    let registryHost: String
+    let registryPort: Int
+    let registryEnabled: Bool
     let shareTab: HubViewModel.ShareTab
     let aiCopiedTarget: AICopyTarget?
     let updaterState: AppUpdater.State
@@ -87,7 +90,12 @@ final class HubViewModel {
             _ context: String,
             _ rawError: String,
             _ status: String
-        ) -> Void = NonModalAlert.presentError
+        ) -> Void = { tag, title, summary, context, rawError, status in
+            NonModalAlert.presentError(
+                tag: tag, title: title, summary: summary,
+                context: context, rawError: rawError, status: status
+            )
+        }
     }
     var serviceHooks = ServiceHooks()
 
@@ -174,6 +182,15 @@ final class HubViewModel {
     }
     var directCopied = false {
         didSet { if directCopied != oldValue { notifyChange() } }
+    }
+    var registryHost = RegistrySettings.defaultHost {
+        didSet { if registryHost != oldValue { notifyChange() } }
+    }
+    var registryPort = RegistrySettings.defaultPort {
+        didSet { if registryPort != oldValue { notifyChange() } }
+    }
+    var registryEnabled = true {
+        didSet { if registryEnabled != oldValue { notifyChange() } }
     }
     var shareTab: ShareTab = (UserDefaults.standard.string(forKey: "ShareTab") == "direct" ? .direct : .tailscale) {
         didSet {
@@ -270,6 +287,9 @@ final class HubViewModel {
             selectedDirectAddress: selectedDirectAddress,
             directError: directError,
             directCopied: directCopied,
+            registryHost: registryHost,
+            registryPort: registryPort,
+            registryEnabled: registryEnabled,
             shareTab: shareTab,
             aiCopiedTarget: aiCopiedTarget,
             updaterState: updater.state,
@@ -324,6 +344,10 @@ final class HubViewModel {
             directPort = host.directConfig.port
             directToken = host.directConfig.token
             directError = host.directError
+            let registry = RegistrySettings.load()
+            registryHost = registry.host
+            registryPort = registry.port
+            registryEnabled = registry.enabled
             let ifaces = DirectNetwork.interfaces()
             directInterfaces = ifaces
             if !ifaces.contains(where: { $0.address == selectedDirectAddress }) {
@@ -503,6 +527,26 @@ final class HubViewModel {
             case .success: completion(nil)
             case .failure(let error): completion(error.localizedDescription)
             }
+        }
+    }
+
+    func setDirectToken(_ token: String, completion: @escaping @MainActor (String?) -> Void) {
+        host.updateDirect(customToken: token) { [weak self] result in
+            self?.refreshLocal()
+            switch result {
+            case .success: completion(nil)
+            case .failure(let error): completion(error.localizedDescription)
+            }
+        }
+    }
+
+    func saveRegistrySettings(registryHost host: String, port: Int, enabled: Bool, completion: @escaping @MainActor (String?) -> Void) {
+        do {
+            try self.host.updateRegistrySettings(host: host, port: port, enabled: enabled)
+            refreshLocal()
+            completion(nil)
+        } catch {
+            completion(error.localizedDescription)
         }
     }
 

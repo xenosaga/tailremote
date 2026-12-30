@@ -56,9 +56,11 @@ enum MediaColor: Equatable {
     }
 
     func apply(to config: SCStreamConfiguration) {
+        #if TAILREMOTE_MACOS15_SDK
         if #available(macOS 15.0, *) {
             config.captureDynamicRange = self == .hdr10 ? .hdrCanonicalDisplay : .SDR
         }
+        #endif
         config.pixelFormat = pixelFormat
         config.colorSpaceName = colorSpace
         config.colorMatrix = matrix

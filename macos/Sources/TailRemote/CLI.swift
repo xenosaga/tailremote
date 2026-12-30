@@ -306,14 +306,19 @@ enum TailRemoteCLI {
             guard enabled, !token.isEmpty else {
                 return failC("Could not report to host registry (is Direct Network enabled with a token?).")
             }
+            final class ReportResult: @unchecked Sendable {
+                var reported = false
+            }
+            let result = ReportResult()
+            let reportPort = port
+            let reportToken = token
             let sem = DispatchSemaphore(value: 0)
-            var reported = false
             Task {
-                reported = await DirectReport.reportNow(enabled: true, port: port, token: token)
+                result.reported = await DirectReport.reportNow(enabled: true, port: reportPort, token: reportToken)
                 sem.signal()
             }
             _ = sem.wait()
-            if reported {
+            if result.reported {
                 puts("Reported Direct Network URL to host registry.")
                 return 0
             }

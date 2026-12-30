@@ -247,6 +247,14 @@ final class HubViewController: NSViewController {
             guard let self else { done(nil); return }
             self.model.setDirectPort(port, completion: done)
         }
+        directCard.onSetToken = { [weak self] token, done in
+            guard let self else { done(nil); return }
+            self.model.setDirectToken(token, completion: done)
+        }
+        directCard.onSaveRegistry = { [weak self] host, port, enabled, done in
+            guard let self else { done(nil); return }
+            self.model.saveRegistrySettings(registryHost: host, port: port, enabled: enabled, completion: done)
+        }
 
         model.onChange = { [weak self] state in self?.render(state) }
 

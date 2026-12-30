@@ -36,6 +36,23 @@ let mbedtlsPrefix = mbedtlsCandidates.first(where: isMbedTLS3Prefix)
     ?? mbedtlsCandidates.first(where: { FileManager.default.fileExists(atPath: "\($0)/lib/libmbedtls.a") })
     ?? "/opt/homebrew/opt/mbedtls@3"
 
+// SCStreamConfiguration.captureDynamicRange only exists in the macOS 15 SDK;
+// guard the call so older SDKs (e.g. Xcode 15) still compile.
+func sdkMajorVersion() -> Int {
+    let proc = Process()
+    proc.executableURL = URL(fileURLWithPath: "/usr/bin/xcrun")
+    proc.arguments = ["--show-sdk-version"]
+    let pipe = Pipe()
+    proc.standardOutput = pipe
+    try? proc.run()
+    proc.waitUntilExit()
+    let data = (try? pipe.fileHandleForReading.readDataToEndOfFile()) ?? Data()
+    guard let text = String(data: data, encoding: .utf8) else { return 0 }
+    let trimmed = text.trimmingCharacters(in: CharacterSet.whitespacesAndNewlines)
+    return Int(trimmed.split(separator: ".").first ?? "") ?? 0
+}
+let hasMacOS15SDK = sdkMajorVersion() >= 15
+
 let dtlsServerOnly = ProcessInfo.processInfo.environment["TAILRTC_DTLS_SERVER_ONLY"] == "1"
     && FileManager.default.fileExists(atPath: "\(mbedtlsPrefix)/lib/libmbedtls_srv.a")
 
@@ -73,7 +90,11 @@ let package = Package(
             ]
         ),
         .target(name: "VirtualDisplay", linkerSettings: [.linkedFramework("CoreGraphics"), .linkedFramework("Foundation")]),
-        .executableTarget(name: "TailRemote", dependencies: ["CTailRTC", "VirtualDisplay"]),
+        .executableTarget(
+            name: "TailRemote",
+            dependencies: ["CTailRTC", "VirtualDisplay"],
+            swiftSettings: hasMacOS15SDK ? [.define("TAILREMOTE_MACOS15_SDK")] : []
+        ),
         .testTarget(name: "HostHTTPServerTests", dependencies: ["TailRemote"])
     ]
 )

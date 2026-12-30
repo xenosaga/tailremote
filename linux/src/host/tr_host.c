@@ -1,3 +1,4 @@
+#include "host/tr_direct_report.h"
 #include "tr_host_internal.h"
 #include "tr_serve_error_log.h"
 #include "tr_settings.h"
@@ -581,6 +582,18 @@ int tr_host_start(tr_host_t *host) {
     }
 
     tr_host_sync_direct_mdns(host);
+
+    {
+        pthread_mutex_lock(&host->mu);
+        bool rep_enabled = host->cfg.direct_mode || host->direct_http != NULL;
+        uint16_t rep_port = host->cfg.direct_mode ? bound_port : host->direct_port;
+        char rep_token[65];
+        snprintf(rep_token, sizeof(rep_token), "%s", host->direct_token);
+        pthread_mutex_unlock(&host->mu);
+        if (rep_enabled && rep_port && rep_token[0]) {
+            tr_direct_report_async(true, rep_port, rep_token);
+        }
+    }
 
     host->reaper_stop = false;
     atomic_store(&host->update_stop, false);

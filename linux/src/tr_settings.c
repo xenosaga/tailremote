@@ -416,6 +416,36 @@ bool tr_settings_save_direct(const tr_direct_settings_t *cfg) {
     return ok;
 }
 
+bool tr_settings_is_valid_registry_host(const char *host) {
+    if (!host || !host[0] || strlen(host) > 253) return false;
+    if (host[0] == '.' || host[strlen(host) - 1] == '.') return false;
+    for (const unsigned char *p = (const unsigned char *)host; *p; ++p) {
+        bool ok = (*p >= 'A' && *p <= 'Z') || (*p >= 'a' && *p <= 'z') ||
+                  (*p >= '0' && *p <= '9') || *p == '.' || *p == '-';
+        if (!ok) return false;
+    }
+    return true;
+}
+
+void tr_settings_load_registry(tr_registry_settings_t *out) {
+    if (!out) return;
+    memset(out, 0, sizeof(*out));
+    snprintf(out->host, sizeof(out->host), "%s", TR_REGISTRY_DEFAULT_HOST);
+    out->port = TR_REGISTRY_DEFAULT_PORT;
+    out->enabled = true;
+    tr_jv_t *root = read_settings_doc();
+    if (!root) return;
+    const char *host = tr_jv_str(tr_jv_get(root, "registryHost"), NULL);
+    if (host && tr_settings_is_valid_registry_host(host)) {
+        snprintf(out->host, sizeof(out->host), "%s", host);
+    }
+    int64_t p = tr_jv_i64(tr_jv_get(root, "registryPort"), -1);
+    if (p >= 1 && p <= 65535) out->port = (int)p;
+    const tr_jv_t *en = tr_jv_get(root, "registryEnabled");
+    if (en && en->type == TR_JV_BOOL) out->enabled = en->u.b;
+    tr_json_free(root);
+}
+
 bool tr_settings_load_share_tab_is_direct(void) {
     tr_jv_t *root = read_settings_doc();
     bool is_direct = parse_share_tab_from_doc(root);

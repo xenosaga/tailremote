@@ -271,8 +271,33 @@ static void test_custom_token_validation(void) {
     assert(!tr_host_is_valid_direct_token(NULL));
 }
 
+static void test_registry_settings_defaults_and_validation(void) {
+    assert(tr_settings_is_valid_registry_host("192.168.2.231"));
+    assert(tr_settings_is_valid_registry_host("registry.local"));
+    assert(!tr_settings_is_valid_registry_host(""));
+    assert(!tr_settings_is_valid_registry_host(".bad"));
+    assert(!tr_settings_is_valid_registry_host("bad host"));
+    assert(!tr_settings_is_valid_registry_host("bad/host"));
+    assert(!tr_settings_is_valid_registry_host(NULL));
+
+    char tmpl[] = "/tmp/tr-registry-XXXXXX";
+    char *dir = mkdtemp(tmpl);
+    assert(dir != NULL);
+    char settings_path[PATH_MAX];
+    snprintf(settings_path, sizeof(settings_path), "%s/settings.json", dir);
+    assert(setenv("TAILREMOTE_SETTINGS_PATH", settings_path, 1) == 0);
+    tr_registry_settings_t reg;
+    tr_settings_load_registry(&reg);
+    assert(strcmp(reg.host, TR_REGISTRY_DEFAULT_HOST) == 0);
+    assert(reg.port == TR_REGISTRY_DEFAULT_PORT);
+    assert(reg.enabled);
+    unsetenv("TAILREMOTE_SETTINGS_PATH");
+    (void)rmdir(dir);
+}
+
 int main(void) {
     test_custom_token_validation();
+    test_registry_settings_defaults_and_validation();
     test_fresh_normal_mode_persists_token_across_restarts();
     test_enabled_without_token_preserves_port_and_persists_token();
     test_preconfigured_token_and_ephemeral_fresh_setup();

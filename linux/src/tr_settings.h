@@ -43,6 +43,18 @@ bool tr_settings_save_direct(const tr_direct_settings_t *cfg);
 bool tr_settings_load_share_tab_is_direct(void);
 bool tr_settings_save_share_tab_is_direct(bool is_direct);
 
+#define TR_REGISTRY_DEFAULT_HOST "192.168.2.231"
+#define TR_REGISTRY_DEFAULT_PORT 8080
+
+typedef struct {
+    char host[254];
+    int port;
+    bool enabled;
+} tr_registry_settings_t;
+
+bool tr_settings_is_valid_registry_host(const char *host);
+void tr_settings_load_registry(tr_registry_settings_t *out);
+
 bool tr_settings_is_valid_device_id(const char *s);
 bool tr_settings_load_or_create_device_id(char *out, size_t cap);
 

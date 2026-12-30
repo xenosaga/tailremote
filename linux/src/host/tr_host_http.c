@@ -1,3 +1,4 @@
+#include "host/tr_direct_report.h"
 #include "tr_host_internal.h"
 #include "tr_settings.h"
 #include "transfer/tr_transfer_internal.h"
@@ -310,6 +311,10 @@ static void handle_direct_control(tr_host_t *host, tailhttp_conn_t *conn, const 
     pthread_mutex_unlock(&host->direct_ctrl_mu);
 
     tr_host_sync_direct_mdns(host);
+
+    if (enabled && cand_tok[0]) {
+        tr_direct_report_async(true, port, cand_tok);
+    }
 
     if (close_count > 0) {
         tr_host_sync_sleep_inhibit(host);

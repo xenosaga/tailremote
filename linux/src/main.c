@@ -73,6 +73,7 @@ static void print_help(void) {
         "  tailremote direct off              Disable Direct Network listener\n"
         "  tailremote direct rotate-token     Generate a new Direct Network access token\n"
         "  tailremote direct set-token <TOKEN>  Set a custom Direct Network access token\n"
+        "  tailremote direct report           Report LAN IP + token to host registry\n"
         "  tailremote direct port <N>         Set Direct Network listener port\n"
         "  tailremote direct status           Show Direct Network status and share URLs\n"
         "  tailremote direct token            Print the Direct Network access token\n"

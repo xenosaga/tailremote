@@ -166,6 +166,13 @@ static char *build_status_json(tr_host_t *host, const tailhttp_req_t *req, bool 
         tr_jb_kv_str(&jb, "token", host->direct_token);
         tr_jb_obj_end(&jb);
     }
+    if (local) {
+        tr_registry_settings_t reg;
+        tr_settings_load_registry(&reg);
+        tr_jb_kv_str(&jb, "registryHost", reg.host);
+        tr_jb_kv_uint(&jb, "registryPort", (uint64_t)reg.port);
+        tr_jb_kv_bool(&jb, "registryEnabled", reg.enabled);
+    }
 
     if (host->omarchy.detected) {
         tr_jb_kv_obj_begin(&jb, "omarchy");

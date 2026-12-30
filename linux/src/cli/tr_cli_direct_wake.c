@@ -1,4 +1,5 @@
 #include "cli/tr_cli.h"
+#include "host/tr_direct_report.h"
 #include "host/tr_host.h"
 #include "tr_settings.h"
 #include "tr_tailscale.h"
@@ -61,7 +62,7 @@ static void print_direct_summary(bool enabled, uint16_t port, const char *token,
 }
 
 static void print_direct_usage(FILE *stream) {
-    fprintf(stream, "Usage: tailremote direct on [--port N] [--token TOKEN] | off | rotate-token | set-token <TOKEN> | port <N> | status | token\n");
+    fprintf(stream, "Usage: tailremote direct on [--port N] [--token TOKEN] | off | rotate-token | set-token <TOKEN> | port <N> | status | token | report\n");
 }
 
 int tr_cli_cmd_direct(int argc, char **argv) {
@@ -84,6 +85,22 @@ int tr_cli_cmd_direct(int argc, char **argv) {
         load_direct_state(host_port, &enabled, &port, token, sizeof(token), NULL);
         print_direct_summary(enabled, port, token, false);
         return 0;
+    }
+
+    if (strcmp(action, "report") == 0) {
+        if (argc > 1) return tr_cli_fail("Unexpected argument for `tailremote direct report`.");
+        bool enabled = false;
+        uint16_t port = TR_DIRECT_DEFAULT_PORT;
+        char token[65] = {0};
+        load_direct_state(host_port, &enabled, &port, token, sizeof(token), NULL);
+        if (!enabled || !token[0]) {
+            return tr_cli_fail("Could not report to host registry (is Direct Network enabled with a token?).");
+        }
+        if (tr_direct_report_now(true, port, token)) {
+            printf("Reported Direct Network URL to host registry.\n");
+            return 0;
+        }
+        return tr_cli_fail("Could not report to host registry (is Direct Network enabled with a token?).");
     }
 
     if (strcmp(action, "token") == 0) {

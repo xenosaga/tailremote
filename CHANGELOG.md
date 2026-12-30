@@ -3,6 +3,17 @@
 All notable changes to TailRemote are documented in this file.
 Each release section is the single source of truth for GitHub Release notes (extracted via `python3 scripts/extract-changelog.py <version>`).
 
+## v2.5.1-fork.1 (2026-12-30)
+
+Fork of [LewisOrton/tailremote](https://github.com/LewisOrton/tailremote) v2.5.1. Not affiliated with the upstream author. Everything below is fork-only; all other behavior is upstream v2.5.1.
+
+### Highlights
+- **Custom Direct Network passcodes**: Set a memorable passcode on macOS, Windows and Linux with `tailremote direct on --token <TOKEN>` or `tailremote direct set-token <TOKEN>`, via the HTTP API, and (Windows) the desktop panel. Tokens must be 4-64 characters: ASCII letters, digits, and `- _ . ~` only. `rotate-token` still generates a random passcode.
+- **Windows host registry reporting**: When Direct Network is enabled, the Windows host reports its LAN share URL (first LAN interface + passcode) to a host registry keyed by computer name (`POST /api/hosts` for a new entry, `PATCH` for an existing one), on host start and on Direct Network changes, or on demand with `tailremote direct report`. Default registry: `http://192.168.2.231:8080`, overridable with `TAILREMOTE_REGISTRY_URL` or the panel registry settings. Best-effort and deduplicated.
+
+### Fixes
+- **Windows registry popover layout**: Moved the Apply button directly below the port field so it no longer overlaps the port input.
+
 ## v2.5.1 (2026-12-27)
 
 > Native apps for iPad, Android, Desktop & Steam Deck: [tailremote.com/apps](https://tailremote.com/apps/) (feedback: [#179](https://github.com/LewisOrton/tailremote/issues/179)).

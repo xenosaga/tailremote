@@ -376,6 +376,8 @@ if(BUILD_TESTING)
   add_executable(test_direct_token_persistence
     tests/contracts/test_direct_token_persistence.c
     src/host/tr_host.c
+    src/host/tr_direct_report.c
+    src/util/tr_curl.c
     src/tr_settings.c
     src/tr_json.c
   )

@@ -44,6 +44,21 @@ int tr_host_generate_direct_token(char *out, size_t cap) {
 bool tr_host_direct_token_matches(const char *candidate, const char *expected) {
     return candidate && expected && strcmp(candidate, expected) == 0;
 }
+bool tr_host_is_valid_direct_token(const char *token) {
+    if (!token) return false;
+    size_t len = strlen(token);
+    if (len < 4 || len > 64) return false;
+    for (size_t i = 0; i < len; ++i) {
+        unsigned char c = (unsigned char)token[i];
+        bool ok = (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+                  (c >= '0' && c <= '9') || c == '-' || c == '_' || c == '.' || c == '~';
+        if (!ok) return false;
+    }
+    return true;
+}
+void tr_direct_report_async(bool enabled, uint16_t port, const char *token) {
+    (void)enabled; (void)port; (void)token;
+}
 void tr_host_refresh_idle_inhibit_locked(tr_host_t *host) { (void)host; }
 void tr_host_sync_sleep_inhibit(tr_host_t *host) { (void)host; }
 void tr_host_sync_direct_mdns(tr_host_t *host) { (void)host; }

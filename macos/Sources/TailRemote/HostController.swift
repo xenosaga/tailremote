@@ -172,6 +172,9 @@ final class HostController {
                 self.directListening = next.enabled
                 self.directConfig = next
                 self.directError = nil
+                if next.enabled, !next.token.isEmpty {
+                    DirectReport.reportAsync(enabled: true, port: next.port, token: next.token)
+                }
                 self.finishDirectUpdate()
                 completion(.success(next))
             } catch {

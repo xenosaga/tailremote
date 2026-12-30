@@ -116,6 +116,22 @@ final class DirectShortTokenTests: XCTestCase {
         )
     }
 
+    func testRegistrySettingsDefaultsAndValidation() {
+        XCTAssertTrue(RegistrySettings.isValidHost("192.168.2.231"))
+        XCTAssertTrue(RegistrySettings.isValidHost("registry.local"))
+        XCTAssertFalse(RegistrySettings.isValidHost(""))
+        XCTAssertFalse(RegistrySettings.isValidHost(".bad"))
+        XCTAssertFalse(RegistrySettings.isValidHost("bad host"))
+        XCTAssertFalse(RegistrySettings.isValidHost("bad/host"))
+
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent("TailRemote-registry-\(UUID())/settings.json")
+        let settings = RegistrySettings.load(from: url)
+        XCTAssertEqual(settings.host, RegistrySettings.defaultHost)
+        XCTAssertEqual(settings.port, RegistrySettings.defaultPort)
+        XCTAssertTrue(settings.enabled)
+    }
+
     func testCustomTokenValidation() {
         XCTAssertTrue(DirectNetworkConfig.isValidCustomToken("My-LAN_1.0~"))
         XCTAssertTrue(DirectNetworkConfig.isValidCustomToken("ABCD23"))

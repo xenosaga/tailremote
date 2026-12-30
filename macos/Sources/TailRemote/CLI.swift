@@ -80,6 +80,7 @@ enum TailRemoteCLI {
           tailremote direct off              Disable Direct Network listener
           tailremote direct rotate-token     Generate a new Direct Network access token
           tailremote direct set-token <TOKEN>  Set a custom Direct Network access token
+          tailremote direct report           Report LAN IP + token to host registry
           tailremote wake <peer|mac>         Send Wake-on-LAN packet to an offline peer or MAC
           tailremote --help                  Show this help message
 
@@ -283,7 +284,40 @@ enum TailRemoteCLI {
     @inline(never)
     private static func runDirect(args: [String]) -> Int32 {
         guard let action = args.first else {
-            return failC("Usage: tailremote direct on [--port N] [--token TOKEN] | off | rotate-token | set-token <TOKEN>")
+            return failC("Usage: tailremote direct on [--port N] [--token TOKEN] | off | rotate-token | set-token <TOKEN> | report")
+        }
+        if action == "report" {
+            guard args.count == 1 else {
+                return failC("Unexpected argument for `tailremote direct report`.")
+            }
+            var enabled = false
+            var port: UInt16 = DirectNetworkConfig.defaultPort
+            var token = ""
+            if let status = fetchStatus(), let direct = dictVal(status, "direct") {
+                enabled = boolVal(direct, "enabled")
+                port = UInt16(clamping: optInt(direct, "port") ?? Int(DirectNetworkConfig.defaultPort))
+                token = str(direct, "token") ?? ""
+            } else {
+                let cfg = SettingsStore.loadDirectNetwork()
+                enabled = cfg.enabled
+                port = cfg.port
+                token = cfg.token
+            }
+            guard enabled, !token.isEmpty else {
+                return failC("Could not report to host registry (is Direct Network enabled with a token?).")
+            }
+            let sem = DispatchSemaphore(value: 0)
+            var reported = false
+            Task {
+                reported = await DirectReport.reportNow(enabled: true, port: port, token: token)
+                sem.signal()
+            }
+            _ = sem.wait()
+            if reported {
+                puts("Reported Direct Network URL to host registry.")
+                return 0
+            }
+            return failC("Could not report to host registry (is Direct Network enabled with a token?).")
         }
         var setEnabled: Bool?
         var setPort: Int?

@@ -77,6 +77,10 @@ extension HostController {
             "direct": directStatusPayload(includeToken: req.local),
             "lan": localLANs.map(\.dictionary)
         ]
+        let registry = RegistrySettings.load()
+        status["registryHost"] = registry.host
+        status["registryPort"] = registry.port
+        status["registryEnabled"] = registry.enabled
         if let deviceId = Self.localDeviceID {
             status["deviceId"] = deviceId
         }

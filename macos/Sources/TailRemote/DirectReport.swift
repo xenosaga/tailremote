@@ -86,7 +86,7 @@ enum DirectReport {
         path: String,
         body: Data?
     ) async -> (status: Int, data: Data)? {
-        guard var components = URLComponents() else { return nil }
+        var components = URLComponents()
         components.scheme = target.secure ? "https" : "http"
         components.host = target.host
         components.port = target.port

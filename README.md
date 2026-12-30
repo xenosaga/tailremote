@@ -36,6 +36,35 @@
 
 <br />
 
+## Fork Notice
+
+> **This is a community fork** of **[LewisOrton/tailremote](https://github.com/LewisOrton/tailremote)** (upstream), maintained by [xenosaga](https://github.com/xenosaga). It is **not affiliated with or endorsed by the upstream author**. Upstream remains the source of the core remote-desktop host; this fork tracks upstream and adds the local-network features below.
+>
+> Synced with upstream at `aeb64bb` (v2.5.1). Everything not mentioned in [What's Different](#whats-different-in-this-fork) is upstream code, under the same [AGPL-3.0](LICENSE) licence. The download links in [Quick Start](#quick-start) still point at upstream releases until this fork publishes its own.
+
+## What's Different in This Fork
+
+| Feature | Platforms | Notes |
+|---|---|---|
+| **Custom Direct Network passcodes** | macOS · Windows · Linux | Set a memorable passcode instead of the auto-generated one: `tailremote direct on --token <TOKEN>` or `tailremote direct set-token <TOKEN>` (also via the HTTP API and, on Windows, the desktop panel). Tokens must be 4–64 characters: ASCII letters, digits, and `- _ . ~` only. `rotate-token` still generates a random passcode. |
+| **Host registry reporting** | Windows only | When Direct Network is enabled, the host reports its LAN share URL (first LAN interface + passcode) to a host registry, keyed by computer name — `POST /api/hosts` for a new entry, `PATCH` for an existing one. Best-effort and deduplicated; reports on host start and on Direct Network changes, or on demand with `tailremote direct report`. Default registry: `http://192.168.2.231:8080`, overridable with the `TAILREMOTE_REGISTRY_URL` environment variable or in the Windows panel's registry settings. |
+
+```sh
+tailremote direct on --port 7444 --token My-LAN_1.0~
+tailremote direct set-token My-LAN_1.0~
+tailremote direct report   # Windows only
+```
+
+### Syncing with Upstream
+
+```sh
+git remote add upstream https://github.com/LewisOrton/tailremote.git
+git fetch upstream
+git merge upstream/main   # resolve conflicts in fork-only files listed above
+```
+
+<br />
+
 > Every modern browser already decodes hardware HEVC over WebRTC. Your devices already share an encrypted WireGuard tunnel. Yet remote desktop software still demands 100 MB Electron clients, cloud accounts, and third-party relays.
 >
 > **TailRemote is the missing 0.5 MB native host.** Install it on macOS, Windows, or Linux (Wayland), open a link or scan a QR code on any desktop, iPad, or phone, and your screen is right there - at up to 120fps, peer-to-peer.

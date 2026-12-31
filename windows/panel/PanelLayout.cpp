@@ -324,10 +324,13 @@ void layout() {
     }
     putScrollable(DirAddrCombo, 36, cardTop + 88 + dirErrShift, std::min(220, width - 170), 28);
     putScrollable(NoInterface, 36, cardTop + 92 + dirErrShift, std::min(260, width - 160), 20);
+    // Row 1: Copy link + rotate (as on macOS). Row 2, directly below: Registry
+    // server + Set passcode, side by side with an 8-unit gap (36+190+8+110 = 344,
+    // inside the 360 minimum width).
     putScrollable(DirCopyBtn, 36, cardTop + 127 + dirErrShift, 116, 30);
     putScrollable(DirResetBtn, 160, cardTop + 127 + dirErrShift, 34, 30);
-    putScrollable(DirSetTokenBtn, 202, cardTop + 127 + dirErrShift, 110, 30);
     putScrollable(DirRegistryBtn, 36, cardTop + 165 + dirErrShift, 190, 30);
+    putScrollable(DirSetTokenBtn, 234, cardTop + 165 + dirErrShift, 110, 30);
     putScrollable(DirQrBtn, width - 36 - 88, cardTop + 78 + dirErrShift, 88, 88);
 
     layoutDevices();

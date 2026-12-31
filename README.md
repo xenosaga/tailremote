@@ -47,13 +47,18 @@
 | Feature | Platforms | Notes |
 |---|---|---|
 | **Custom Direct Network passcodes** | macOS · Windows · Linux | Set a memorable passcode instead of the auto-generated one: `tailremote direct on --token <TOKEN>` or `tailremote direct set-token <TOKEN>` (also via the HTTP API and, on Windows, the desktop panel). Tokens must be 4–64 characters: ASCII letters, digits, and `- _ . ~` only. `rotate-token` still generates a random passcode. |
-| **Host registry reporting** | Windows only | When Direct Network is enabled, the host reports its LAN share URL (first LAN interface + passcode) to a host registry, keyed by computer name — `POST /api/hosts` for a new entry, `PATCH` for an existing one. Best-effort and deduplicated; reports on host start and on Direct Network changes, or on demand with `tailremote direct report`. Default registry: `http://192.168.2.231:8080`, overridable with the `TAILREMOTE_REGISTRY_URL` environment variable or in the Windows panel's registry settings. |
+| **Host registry reporting** | macOS · Windows · Linux | When Direct Network is enabled, the host reports its LAN share URL (first LAN interface + passcode) to a host registry, keyed by computer name — `POST /api/hosts` for a new entry, `PATCH` for an existing one. Best-effort and deduplicated; reports on host start and on Direct Network changes, or on demand with `tailremote direct report`. Default registry: `http://192.168.2.231:8080`, overridable with the `TAILREMOTE_REGISTRY_URL` environment variable or in the panel's registry settings. |
 
 ```sh
 tailremote direct on --port 7444 --token My-LAN_1.0~
 tailremote direct set-token My-LAN_1.0~
-tailremote direct report   # Windows only
+tailremote direct report
 ```
+
+<div align="center">
+  <img src="docs/assets/panel-direct.png" width="520" alt="Windows panel, LAN / VPN (Direct Network) card: address picker, Copy link and rotate, then Registry server and Set passcode buttons on the row below" />
+  <sub>Windows panel — Direct Network card: <b>Registry server</b> and <b>Set passcode</b> sit together on the row below Copy link.</sub>
+</div>
 
 ### Syncing with Upstream
 
